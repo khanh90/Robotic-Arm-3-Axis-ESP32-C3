@@ -3,586 +3,310 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Robotic Arm 3-Axis ESP32-C3 — 3D Interactive Demo</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <title>Robotic Arm 3-Axis ESP32-C3 — Modular 3D Demo</title>
   <style>
     :root {
       --background: #0b1120;
       --card: #111827;
+      --card-border: #1e293b;
       --foreground: #f1f5f9;
       --muted-foreground: #94a3b8;
       --primary: #38bdf8;
       --primary-foreground: #0f172a;
       --border: #1e293b;
-      --success: #22c55e;
     }
+    body { background: var(--background) !important; padding: 20px !important; max-width: 960px; margin: 0 auto !important; }
     canvas { touch-action: none; }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
-      <div>
-        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Robotic Arm 3-Axis — ESP32-C3 3D Demo</h1>
-        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
-          Mô phỏng trực tiếp 4 trục non-blocking • Kéo chuột để xoay góc nhìn 3D • Cuộn để phóng to/thu nhỏ
-        </p>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1 space-y-2 min-w-0">
+    <!-- Top compact bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex items-center gap-1.5">
+        <button id="v-assembled" onclick="setView('assembled')" class="px-2.5 py-1 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Lắp ráp</button>
+        <button id="v-xray" onclick="setView('xray')" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">X-Ray Đế</button>
+        <button id="v-exploded" onclick="setView('exploded')" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Tách 3D</button>
       </div>
-      <div class="flex flex-wrap items-center gap-2 text-xs">
-        <button id="view-assembled" onclick="setViewMode('assembled')" class="px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] transition">
-          Lắp ráp
-        </button>
-        <button id="view-xray" onclick="setViewMode('xray')" class="px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition">
-          X-Ray Đế (ESP32-C3)
-        </button>
-        <button id="view-exploded" onclick="setViewMode('exploded')" class="px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition">
-          Tách chi tiết in 3D
-        </button>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-demo" onclick="toggleDemo()" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Demo Gắp</button>
+        <button onclick="goHome()" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Home</button>
       </div>
     </div>
 
-    <!-- Main Grid -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-      <!-- 3D Viewport -->
-      <div class="lg:col-span-7 xl:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-        <div class="relative w-full" style="height: 460px;">
-          <canvas id="scene" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
-          <!-- Overlay telemetry -->
-          <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 pointer-events-none">
-            <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--background)]/85 border border-[var(--border)] font-mono tabular-nums" id="hud-angles">
-              B:90° J1:90° J2:90° C:90°
-            </span>
-            <span class="text-xs px-2.5 py-1 rounded-full bg-[var(--background)]/85 border border-[var(--border)]" id="hud-head">
-              Đầu gắp: Kẹp (Claw)
-            </span>
-          </div>
-          <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none text-xs text-[var(--muted-foreground)]">
-            <span class="px-2 py-0.5 rounded bg-[var(--background)]/80 border border-[var(--border)]">
-              Nguồn: Adapter 5V (Jack DC) + Tụ 470–1000µF
-            </span>
-            <span class="px-2 py-0.5 rounded bg-[var(--background)]/80 border border-[var(--border)]">
-              GPIO 4 · 5 · 6 · 7
-            </span>
-          </div>
-        </div>
-        <!-- 3D Parts Legend -->
-        <div class="px-4 py-2.5 border-t border-[var(--border)] flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#475569"></span>Chi tiết in 3D (7 file STL)</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#2563eb"></span>4× Servo SG90/MG90S</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#10b981"></span>ESP32-C3 SuperMini</span>
-          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#f59e0b"></span>Đầu nam châm / Tụ lọc</span>
-        </div>
+    <!-- Compact 2-col layout (canvas + sliders) -->
+    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+      <div class="sm:col-span-7 relative rounded-lg overflow-hidden border border-[var(--card-border)]" style="height: 460px;">
+        <canvas id="c" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+        <span id="hud" class="absolute top-2 left-2 text-xs px-2 py-0.5 rounded bg-[var(--background)]/80 border border-[var(--border)] font-mono tabular-nums pointer-events-none">
+          B:90° J1:90° J2:90° C:90°
+        </span>
+        <span class="absolute bottom-2 left-2 text-xs text-[var(--muted-foreground)] pointer-events-none">
+          Kéo xoay 3D • Cuộn phóng to
+        </span>
       </div>
 
-      <!-- Control Panel -->
-      <div class="lg:col-span-5 xl:col-span-4 space-y-3">
-        <!-- Sliders -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold">Bảng điều khiển (Web UI ESP32-C3)</h2>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--success)] font-medium">
-              Non-blocking
-            </span>
+      <div class="sm:col-span-5 space-y-2.5 text-xs">
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span>Base <span class="text-[var(--muted-foreground)]">GPIO 4</span></span>
+            <span id="l1" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
           </div>
-
-          <!-- Servo 1 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="font-medium">Base (Xoay đế) <span class="text-[var(--muted-foreground)]">GPIO 4</span></span>
-              <span id="val1" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
-            </div>
-            <input id="s1" type="range" min="0" max="180" value="90" oninput="setTarget(0, this.value)" class="w-full accent-[var(--primary)] cursor-pointer" />
-          </div>
-
-          <!-- Servo 2 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="font-medium">First Joint (Khớp 1) <span class="text-[var(--muted-foreground)]">GPIO 5</span></span>
-              <span id="val2" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
-            </div>
-            <input id="s2" type="range" min="0" max="180" value="90" oninput="setTarget(1, this.value)" class="w-full accent-[var(--primary)] cursor-pointer" />
-          </div>
-
-          <!-- Servo 3 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="font-medium">Second Joint (Khớp 2) <span class="text-[var(--muted-foreground)]">GPIO 6</span></span>
-              <span id="val3" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
-            </div>
-            <input id="s3" type="range" min="0" max="180" value="90" oninput="setTarget(2, this.value)" class="w-full accent-[var(--primary)] cursor-pointer" />
-          </div>
-
-          <!-- Servo 4 -->
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span class="font-medium">Claw (Kẹp gắp) <span class="text-[var(--muted-foreground)]">GPIO 7</span></span>
-              <span id="val4" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
-            </div>
-            <input id="s4" type="range" min="0" max="180" value="90" oninput="setTarget(3, this.value)" class="w-full accent-[var(--primary)] cursor-pointer" />
-          </div>
-
-          <div class="pt-3 border-t border-[var(--border)] space-y-3">
-            <!-- Magnets Toggle -->
-            <label class="flex items-center justify-between gap-2 cursor-pointer text-xs">
-              <div>
-                <div class="font-medium">Chế độ Nam châm (Magnets Mode)</div>
-                <div class="text-[var(--muted-foreground)]">Khóa Servo 4 & đổi sang đầu hút nam châm</div>
-              </div>
-              <input id="magnets" type="checkbox" onchange="toggleMagnets(this.checked)" class="w-4 h-4 accent-[var(--primary)] cursor-pointer" />
-            </label>
-
-            <!-- Speed -->
-            <div class="space-y-1">
-              <div class="flex justify-between text-xs">
-                <span class="font-medium">Step Delay (Độ mượt)</span>
-                <span id="valSpeed" class="font-mono tabular-nums font-semibold text-[var(--primary)]">10 ms</span>
-              </div>
-              <input id="speed" type="range" min="1" max="40" value="10" oninput="setSpeed(this.value)" class="w-full accent-[var(--primary)] cursor-pointer" />
-            </div>
-          </div>
+          <input id="s1" type="range" min="0" max="180" value="90" oninput="setT(0,this.value)" class="w-full accent-[var(--primary)]" />
         </div>
-
-        <!-- Action Buttons -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2.5">
-          <div class="grid grid-cols-2 gap-2 text-xs">
-            <button onclick="goHome()" class="px-3 py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-              Home (90°)
-            </button>
-            <button id="btn-demo" onclick="toggleDemo()" class="px-3 py-2 rounded-lg font-semibold border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:opacity-90 transition">
-              Chạy Demo Gắp
-            </button>
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span>Khớp 1 <span class="text-[var(--muted-foreground)]">GPIO 5</span></span>
+            <span id="l2" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
           </div>
-          <div class="grid grid-cols-3 gap-2 text-xs">
-            <button onclick="applyPreset(35, 125, 65, 25)" class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition">Gắp trái</button>
-            <button onclick="applyPreset(90, 75, 115, 140)" class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition">Nâng cao</button>
-            <button onclick="applyPreset(145, 125, 65, 150)" class="px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-90 transition">Thả phải</button>
-          </div>
+          <input id="s2" type="range" min="0" max="180" value="90" oninput="setT(1,this.value)" class="w-full accent-[var(--primary)]" />
         </div>
-
-        <!-- 3D Print Specs -->
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 text-xs space-y-1.5">
-          <div class="font-semibold text-[var(--foreground)]">Tối ưu bản in 3D (Support-Free FDM)</div>
-          <ul class="space-y-1 text-[var(--muted-foreground)] list-disc pl-4">
-            <li>Đế Ø96mm tích hợp sẵn khay gắn <b>ESP32-C3 SuperMini</b>, lỗ <b>Jack DC 5V</b>, khe <b>USB-C</b> & kẹp <b>tụ 470–1000µF</b>.</li>
-            <li>Nắp đáy có hốc đối trọng Ø34mm (nhét xu/long đền chống lật).</li>
-            <li>Cánh tay gia cố gân chịu lực, rãnh đi dây gọn & hốc âm cho cần servo SG90.</li>
-          </ul>
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span>Khớp 2 <span class="text-[var(--muted-foreground)]">GPIO 6</span></span>
+            <span id="l3" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
+          </div>
+          <input id="s3" type="range" min="0" max="180" value="90" oninput="setT(2,this.value)" class="w-full accent-[var(--primary)]" />
+        </div>
+        <div>
+          <div class="flex justify-between mb-0.5">
+            <span>Kẹp gắp <span class="text-[var(--muted-foreground)]">GPIO 7</span></span>
+            <span id="l4" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
+          </div>
+          <input id="s4" type="range" min="0" max="180" value="90" oninput="setT(3,this.value)" class="w-full accent-[var(--primary)]" />
+        </div>
+        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+          <div class="text-[var(--muted-foreground)] font-medium">Đầu gắp đa dụng (Tháo lắp nhanh 2 ốc M3):</div>
+          <div class="grid grid-cols-2 gap-1">
+            <button id="h-parallel" onclick="setHead('parallel')" class="px-2 py-1 rounded text-left font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Kẹp song song</button>
+            <button id="h-curved" onclick="setHead('curved')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Ngàm cong trụ</button>
+            <button id="h-magnet" onclick="setHead('magnet')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Đầu nam châm</button>
+            <button id="h-pen" onclick="setHead('pen')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Kẹp bút / Stylus</button>
+            <button id="h-sensor" onclick="setHead('sensor')" class="col-span-2 px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Giá Cảm biến / ESP32-CAM</button>
+          </div>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    const canvas = document.getElementById('scene');
+    const canvas = document.getElementById('c');
     const ctx = canvas.getContext('2d');
+    const st = { curr:[90,90,90,90], target:[90,90,90,90], head:'parallel', view:'assembled', ex:0, exT:0, demo:true, step:0, lastStep:performance.now(), lastDemo:0 };
+    const cam = { yaw:0.65, pitch:0.35, zoom:1.0, drag:false, lx:0, ly:0 };
+    const seq = [[35,112,68,150],[35,132,55,25],[35,85,105,25],[145,85,105,25],[145,132,55,150],[90,90,90,90]];
+    document.getElementById('btn-demo').textContent = 'Dừng Demo';
 
-    // Robotic arm state (matches ESP32-C3 non-blocking state machine)
-    const state = {
-      curr: [90, 90, 90, 90],
-      target: [90, 90, 90, 90],
-      stepDelayMs: 10,
-      magnets: false,
-      viewMode: 'assembled', // 'assembled' | 'xray' | 'exploded'
-      explode: 0,
-      explodeTarget: 0,
-      demoRunning: false,
-      demoStep: 0,
-      lastStepTime: performance.now(),
-      lastDemoSwitch: 0
-    };
-
-    // Camera orbit
-    const cam = {
-      yaw: 0.62,
-      pitch: 0.36,
-      zoom: 1.05,
-      dragging: false,
-      lastX: 0,
-      lastY: 0
-    };
-
-    // Theme colors synced dynamically
-    let theme = { bg: '#0f172a', grid: 'rgba(148,163,184,0.16)', text: '#e2e8f0' };
+    let theme = { bg:'#0f172a', grid:'rgba(148,163,184,0.16)' };
     function syncTheme() {
       const s = getComputedStyle(document.documentElement);
       const isLight = document.documentElement.classList.contains('light');
       theme.bg = s.getPropertyValue('--card').trim() || (isLight ? '#f8fafc' : '#0f172a');
       theme.grid = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(148,163,184,0.14)';
-      theme.text = s.getPropertyValue('--foreground').trim() || (isLight ? '#0f172a' : '#f1f5f9');
     }
     syncTheme();
     window.addEventListener('themechange', syncTheme);
 
-    // Resize canvas cleanly with DPR
     function resize() {
-      const rect = canvas.parentElement.getBoundingClientRect();
+      const r = canvas.parentElement.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      canvas.width = Math.max(1, Math.floor(r.width * dpr));
+      canvas.height = Math.max(1, Math.floor(r.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     window.addEventListener('resize', resize);
     resize();
 
-    // Pointer orbit controls
-    canvas.addEventListener('pointerdown', (e) => {
-      cam.dragging = true;
-      cam.lastX = e.clientX;
-      cam.lastY = e.clientY;
-      canvas.setPointerCapture(e.pointerId);
+    canvas.addEventListener('pointerdown', e => { cam.drag=true; cam.lx=e.clientX; cam.ly=e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!cam.drag) return;
+      cam.yaw += (e.clientX - cam.lx) * 0.009;
+      cam.pitch = Math.max(-0.2, Math.min(1.2, cam.pitch + (e.clientY - cam.ly) * 0.008));
+      cam.lx = e.clientX; cam.ly = e.clientY;
     });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!cam.dragging) return;
-      const dx = e.clientX - cam.lastX;
-      const dy = e.clientY - cam.lastY;
-      cam.lastX = e.clientX;
-      cam.lastY = e.clientY;
-      cam.yaw += dx * 0.008;
-      cam.pitch = Math.max(-0.2, Math.min(1.25, cam.pitch + dy * 0.007));
-    });
-    canvas.addEventListener('pointerup', () => { cam.dragging = false; });
-    canvas.addEventListener('wheel', (e) => {
-      e.preventDefault();
-      cam.zoom = Math.max(0.65, Math.min(1.8, cam.zoom - e.deltaY * 0.0008));
-    }, { passive: false });
+    canvas.addEventListener('pointerup', () => cam.drag = false);
+    canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.65, Math.min(1.7, cam.zoom - e.deltaY * 0.0008)); }, { passive:false });
 
-    // UI Handlers
-    function setTarget(idx, val) {
-      if (idx === 3 && state.magnets) return;
-      state.demoRunning = false;
-      updateDemoBtn();
-      const v = Math.max(0, Math.min(180, Number(val)));
-      state.target[idx] = v;
-      document.getElementById('val' + (idx + 1)).textContent = v + '°';
+    function isStaticHead() { return st.head === 'magnet' || st.head === 'pen' || st.head === 'sensor'; }
+
+    function setT(i, v) {
+      if (i===3 && isStaticHead()) return;
+      st.demo = false; document.getElementById('btn-demo').textContent = 'Demo Gắp';
+      st.target[i] = Number(v); document.getElementById('l'+(i+1)).textContent = v + '°';
     }
-
-    function setSpeed(val) {
-      state.stepDelayMs = Number(val);
-      document.getElementById('valSpeed').textContent = val + ' ms';
+    function setHead(h) {
+      st.head = h;
+      document.getElementById('s4').disabled = isStaticHead();
+      ['parallel','curved','magnet','pen','sensor'].forEach(k => {
+        const span = k === 'sensor' ? 'col-span-2 ' : '';
+        document.getElementById('h-'+k).className = span + (k===h
+          ? 'px-2 py-1 rounded text-left font-medium bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]');
+      });
     }
-
-    function toggleMagnets(on) {
-      state.magnets = on;
-      document.getElementById('s4').disabled = on;
-      document.getElementById('hud-head').textContent = on ? 'Đầu gắp: Nam châm (Magnet)' : 'Đầu gắp: Kẹp (Claw)';
+    function goHome() {
+      st.demo = false; document.getElementById('btn-demo').textContent = 'Demo Gắp';
+      for (let i=0;i<4;i++) { if(i===3&&isStaticHead()) continue; st.target[i]=90; document.getElementById('s'+(i+1)).value=90; document.getElementById('l'+(i+1)).textContent='90°'; }
     }
-
-    function applyPreset(a1, a2, a3, a4) {
-      state.demoRunning = false;
-      updateDemoBtn();
-      const vals = [a1, a2, a3, a4];
-      for (let i = 0; i < 4; i++) {
-        if (i === 3 && state.magnets) continue;
-        state.target[i] = vals[i];
-        document.getElementById('s' + (i + 1)).value = vals[i];
-        document.getElementById('val' + (i + 1)).textContent = vals[i] + '°';
-      }
-    }
-
-    function goHome() { applyPreset(90, 90, 90, 90); }
-
-    const demoSeq = [
-      [35, 110, 70, 150],
-      [35, 132, 55, 150],
-      [35, 132, 55, 25],
-      [35, 85, 105, 25],
-      [145, 85, 105, 25],
-      [145, 132, 55, 25],
-      [145, 132, 55, 150],
-      [90, 90, 90, 90]
-    ];
-
     function toggleDemo() {
-      state.demoRunning = !state.demoRunning;
-      state.demoStep = 0;
-      state.lastDemoSwitch = 0;
-      updateDemoBtn();
+      st.demo = !st.demo; st.step = 0; st.lastDemo = 0;
+      document.getElementById('btn-demo').textContent = st.demo ? 'Dừng Demo' : 'Demo Gắp';
     }
-
-    function updateDemoBtn() {
-      const btn = document.getElementById('btn-demo');
-      btn.textContent = state.demoRunning ? 'Dừng Demo' : 'Chạy Demo Gắp';
-    }
-
-    function setViewMode(mode) {
-      state.viewMode = mode;
-      state.explodeTarget = (mode === 'exploded') ? 1 : 0;
-      ['assembled', 'xray', 'exploded'].forEach(m => {
-        const b = document.getElementById('view-' + m);
-        if (m === mode) {
-          b.className = 'px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] transition';
-        } else {
-          b.className = 'px-3 py-1.5 rounded-lg font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:opacity-90 transition';
-        }
+    function setView(m) {
+      st.view = m; st.exT = (m === 'exploded') ? 1 : 0;
+      ['assembled','xray','exploded'].forEach(k => {
+        document.getElementById('v-'+k).className = k===m
+          ? 'px-2.5 py-1 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)]'
+          : 'px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]';
       });
     }
 
-    // =========================================================================
-    // Lightweight 3D Math & Shaded Mesh Engine (Zero External Dependencies)
-    // =========================================================================
-    const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-    const vSub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-    const vCross = (a, b) => [
-      a[1] * b[2] - a[2] * b[1],
-      a[2] * b[0] - a[0] * b[2],
-      a[0] * b[1] - a[1] * b[0]
-    ];
-    const vNorm = (a) => {
-      const l = Math.hypot(a[0], a[1], a[2]) || 1;
-      return [a[0] / l, a[1] / l, a[2] / l];
-    };
-    const vDot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const vSub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+    const vCross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const vNorm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];};
+    const vDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const mMul=(a,b)=>{const o=new Array(16).fill(0);for(let r=0;r<4;r++)for(let c=0;c<4;c++)for(let k=0;k<4;k++)o[r*4+c]+=a[r*4+k]*b[k*4+c];return o;};
+    const mT=(x,y,z)=>[1,0,0,x,0,1,0,y,0,0,1,z,0,0,0,1];
+    const mRY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,s,0,0,1,0,0,-s,0,c,0,0,0,0,1];};
+    const mRZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,-s,0,0,s,c,0,0,0,0,1,0,0,0,0,1];};
+    const xform=(m,p)=>[m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3],m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7],m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11]];
 
-    function matIdentity() {
-      return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+    function shade(hex, f, a=1) {
+      const n=parseInt(hex.slice(1),16);
+      return `rgba(${Math.min(255,((n>>16)&255)*f|0)},${Math.min(255,((n>>8)&255)*f|0)},${Math.min(255,(n&255)*f|0)},${a})`;
     }
-    function matMul(a, b) {
-      const o = new Array(16).fill(0);
-      for (let r = 0; r < 4; r++)
-        for (let c = 0; c < 4; c++)
-          for (let k = 0; k < 4; k++)
-            o[r * 4 + c] += a[r * 4 + k] * b[k * 4 + c];
-      return o;
+    function box(faces,m,w,h,d,col,a=1,ox=0,oy=0,oz=0) {
+      const hw=w/2,hh=h/2,hd=d/2;
+      const pts=[[ox-hw,oy-hh,oz-hd],[ox+hw,oy-hh,oz-hd],[ox+hw,oy+hh,oz-hd],[ox-hw,oy+hh,oz-hd],[ox-hw,oy-hh,oz+hd],[ox+hw,oy-hh,oz+hd],[ox+hw,oy+hh,oz+hd],[ox-hw,oy+hh,oz+hd]].map(p=>xform(m,p));
+      [[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,4,7,3],[1,2,6,5]].forEach(q=>faces.push({pts:q.map(i=>pts[i]),col,a}));
     }
-    function matTranslate(x, y, z) {
-      return [1,0,0,x, 0,1,0,y, 0,0,1,z, 0,0,0,1];
+    function cyl(faces,m,r,h,seg,col,a=1,oy=0) {
+      const t=[],b=[];
+      for(let i=0;i<seg;i++){const an=i/seg*Math.PI*2,x=Math.cos(an)*r,z=Math.sin(an)*r;b.push(xform(m,[x,oy,z]));t.push(xform(m,[x,oy+h,z]));}
+      for(let i=0;i<seg;i++){const n=(i+1)%seg;faces.push({pts:[b[i],b[n],t[n],t[i]],col,a});}
+      faces.push({pts:t,col,a}); faces.push({pts:[...b].reverse(),col,a});
     }
-    function matRotY(a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1];
-    }
-    function matRotZ(a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1];
-    }
-    function matRotX(a) {
-      const c = Math.cos(a), s = Math.sin(a);
-      return [1,0,0,0, 0,c,-s,0, 0,s,c,0, 0,0,0,1];
-    }
-    function transformPt(m, p) {
-      return [
-        m[0]*p[0] + m[1]*p[1] + m[2]*p[2] + m[3],
-        m[4]*p[0] + m[5]*p[1] + m[6]*p[2] + m[7],
-        m[8]*p[0] + m[9]*p[1] + m[10]*p[2] + m[11]
-      ];
+    function proj(p,W,H) {
+      const cx=p[0],cy=p[1]-95,cz=p[2];
+      const cyw=Math.cos(cam.yaw),syw=Math.sin(cam.yaw);
+      const x1=cx*cyw-cz*syw, z1=cx*syw+cz*cyw;
+      const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+      const y2=cy*cp-z1*sp, z2=cy*sp+z1*cp;
+      const sc=(440/(560+z2))*cam.zoom*(Math.min(W,H)/280);
+      return {x:W/2+x1*sc, y:H*0.56-y2*sc, z:z2};
     }
 
-    function shadeHex(hex, factor, alpha = 1) {
-      const num = parseInt(hex.slice(1), 16);
-      const r = Math.min(255, Math.max(0, Math.round(((num >> 16) & 255) * factor)));
-      const g = Math.min(255, Math.max(0, Math.round(((num >> 8) & 255) * factor)));
-      const b = Math.min(255, Math.max(0, Math.round((num & 255) * factor)));
-      return `rgba(${r},${g},${b},${alpha})`;
-    }
-
-    function addBox(faces, m, w, h, d, color, alpha = 1, ox = 0, oy = 0, oz = 0) {
-      const hw = w/2, hh = h/2, hd = d/2;
-      const pts = [
-        [ox-hw, oy-hh, oz-hd], [ox+hw, oy-hh, oz-hd], [ox+hw, oy+hh, oz-hd], [ox-hw, oy+hh, oz-hd],
-        [ox-hw, oy-hh, oz+hd], [ox+hw, oy-hh, oz+hd], [ox+hw, oy+hh, oz+hd], [ox-hw, oy+hh, oz+hd]
-      ].map(p => transformPt(m, p));
-      const quads = [
-        [0,3,2,1], [4,5,6,7], [0,1,5,4], [2,3,7,6], [0,4,7,3], [1,2,6,5]
-      ];
-      for (const q of quads) {
-        faces.push({ pts: q.map(i => pts[i]), color, alpha });
-      }
-    }
-
-    function addCylinder(faces, m, r, h, segs, color, alpha = 1, oy = 0) {
-      const top = [], bot = [];
-      for (let i = 0; i < segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        const x = Math.cos(a) * r, z = Math.sin(a) * r;
-        bot.push(transformPt(m, [x, oy, z]));
-        top.push(transformPt(m, [x, oy + h, z]));
-      }
-      for (let i = 0; i < segs; i++) {
-        const n = (i + 1) % segs;
-        faces.push({ pts: [bot[i], bot[n], top[n], top[i]], color, alpha });
-      }
-      faces.push({ pts: top, color, alpha });
-      faces.push({ pts: [...bot].reverse(), color, alpha });
-    }
-
-    function project(p, W, H) {
-      // World Y is UP. Camera orbits around (0, 85, 0)
-      const cx = p[0], cy = p[1] - 95, cz = p[2];
-      // Rotate by -yaw around Y
-      const cyaw = Math.cos(cam.yaw), syaw = Math.sin(cam.yaw);
-      const x1 = cx * cyaw - cz * syaw;
-      const z1 = cx * syaw + cz * cyaw;
-      // Rotate by pitch around X
-      const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-      const y2 = cy * cp - z1 * sp;
-      const z2 = cy * sp + z1 * cp;
-      const dist = 460;
-      const scale = (dist / (dist + z2 + 120)) * cam.zoom * (Math.min(W, H) / 300);
-      return { x: W / 2 + x1 * scale, y: H * 0.56 - y2 * scale, z: z2 };
-    }
-
-    function drawFrame(now) {
-      // 1. Non-blocking servo stepping (identical to ESP32-C3 firmware)
-      if (now - state.lastStepTime >= state.stepDelayMs) {
-        const steps = Math.min(5, Math.floor((now - state.lastStepTime) / state.stepDelayMs));
-        state.lastStepTime = now;
-        for (let i = 0; i < 4; i++) {
-          for (let s = 0; s < steps; s++) {
-            if (state.curr[i] < state.target[i]) state.curr[i]++;
-            else if (state.curr[i] > state.target[i]) state.curr[i]--;
-          }
+    function tick(now) {
+      if (now - st.lastStep >= 12) {
+        st.lastStep = now;
+        for (let i=0;i<4;i++) {
+          if (st.curr[i] < st.target[i]) st.curr[i]++;
+          else if (st.curr[i] > st.target[i]) st.curr[i]--;
         }
       }
-
-      // Auto Pick & Place Demo sequence
-      if (state.demoRunning) {
-        const reached = state.curr.every((v, i) => (i === 3 && state.magnets) || v === state.target[i]);
-        if (reached && now - state.lastDemoSwitch > 420) {
-          state.lastDemoSwitch = now;
-          const pose = demoSeq[state.demoStep % demoSeq.length];
-          state.demoStep++;
-          for (let i = 0; i < 4; i++) {
-            if (i === 3 && state.magnets) continue;
-            state.target[i] = pose[i];
-            document.getElementById('s' + (i + 1)).value = pose[i];
-            document.getElementById('val' + (i + 1)).textContent = pose[i] + '°';
-          }
+      if (st.demo) {
+        const done = st.curr.every((v,i)=>(i===3&&isStaticHead())||v===st.target[i]);
+        if (done && now - st.lastDemo > 450) {
+          st.lastDemo = now;
+          const p = seq[st.step++ % seq.length];
+          for (let i=0;i<4;i++) { if(i===3&&isStaticHead()) continue; st.target[i]=p[i]; document.getElementById('s'+(i+1)).value=p[i]; document.getElementById('l'+(i+1)).textContent=p[i]+'°'; }
         }
       }
+      st.ex += (st.exT - st.ex) * 0.12;
+      document.getElementById('hud').textContent = `B:${st.curr[0]}° J1:${st.curr[1]}° J2:${st.curr[2]}° C:${st.curr[3]}°`;
 
-      // Smooth explode transition
-      state.explode += (state.explodeTarget - state.explode) * 0.12;
-
-      // Update HUD
-      document.getElementById('hud-angles').textContent =
-        `B:${state.curr[0]}° J1:${state.curr[1]}° J2:${state.curr[2]}° C:${state.curr[3]}°`;
-
-      const W = canvas.clientWidth, H = canvas.clientHeight;
-      ctx.fillStyle = theme.bg;
-      ctx.fillRect(0, 0, W, H);
-
-      // Draw floor grid
-      ctx.strokeStyle = theme.grid;
-      ctx.lineWidth = 1;
-      for (let g = -160; g <= 160; g += 40) {
-        const a = project([g, 0, -160], W, H);
-        const b = project([g, 0, 160], W, H);
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        const c = project([-160, 0, g], W, H);
-        const d = project([160, 0, g], W, H);
-        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+      const W=canvas.clientWidth, H=canvas.clientHeight;
+      ctx.fillStyle = theme.bg; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle = theme.grid; ctx.lineWidth = 1;
+      for (let g=-120;g<=120;g+=40) {
+        let a=proj([g,0,-120],W,H),b=proj([g,0,120],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+        a=proj([-120,0,g],W,H);b=proj([120,0,g],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
       }
 
-      const faces = [];
-      const ex = state.explode;
-      const baseAlpha = (state.viewMode === 'xray') ? 0.24 : 1.0;
-
-      // ---- Part 7: Bottom Cover ----
-      const mCover = matTranslate(0, -ex * 24, 0);
-      addCylinder(faces, mCover, 48, 3, 24, '#334155', baseAlpha, 0);
-
-      // ---- Part 1: Base Housing (Ø96mm x 38mm) ----
-      const mBase = matTranslate(0, 3, 0);
-      addCylinder(faces, mBase, 48, 38, 24, '#475569', baseAlpha, 0);
-
-      // Internal electronics (visible in X-Ray or Exploded)
-      if (state.viewMode !== 'assembled') {
-        // ESP32-C3 SuperMini PCB (22.5 x 18mm)
-        addBox(faces, mBase, 22, 4, 18, '#10b981', 1, 22, 10, 0);
-        // USB-C port on ESP32-C3
-        addBox(faces, mBase, 8, 3.5, 9, '#cbd5e1', 1, 36, 10, 0);
-        // 5V DC Barrel Jack (rear)
-        addBox(faces, mBase, 11, 11, 16, '#1e293b', 1, 0, 13, -38);
-        // 470-1000uF Bulk Capacitor
-        addCylinder(faces, mBase, 5.2, 15, 14, '#f59e0b', 1, 6);
-        // Servo 1 (Base) inside center pedestal
-        addBox(faces, mBase, 23, 22, 12.5, '#2563eb', 1, 0, 22, 0);
+      const faces=[], ex=st.ex, ba=(st.view==='xray')?0.24:1;
+      const mCov = mT(0,-ex*22,0); cyl(faces,mCov,48,3,20,'#334155',ba,0);
+      const mBase = mT(0,3,0); cyl(faces,mBase,48,38,20,'#475569',ba,0);
+      if (st.view!=='assembled') {
+        box(faces,mBase,22,4,18,'#10b981',1,22,10,0);
+        box(faces,mBase,8,3.5,9,'#cbd5e1',1,36,10,0);
+        box(faces,mBase,11,11,16,'#1e293b',1,0,13,-38);
+        cyl(faces,mBase,5.2,15,12,'#f59e0b',1,6);
+        box(faces,mBase,23,22,12.5,'#2563eb',1,0,22,0);
       } else {
-        // Rear DC jack protruding slightly
-        addBox(faces, mBase, 10, 10, 8, '#1e293b', 1, 0, 13, -48);
+        box(faces,mBase,10,10,8,'#1e293b',1,0,13,-48);
       }
 
-      // ---- Part 2: Turntable Plate + Joint 1 Tower ----
-      const baseYaw = ((state.curr[0] - 90) * Math.PI) / 180;
-      const mTurn = matMul(matTranslate(0, 42 + ex * 26, 0), matRotY(baseYaw));
-      addCylinder(faces, mTurn, 46, 4.5, 24, '#3b5978', 1, 0);
-      // Joint 1 Tower
-      addBox(faces, mTurn, 28, 34, 22, '#3b5978', 1, 0, 21, 0);
-      // Servo 2 (Joint 1)
-      addBox(faces, mTurn, 23, 13, 23, '#2563eb', 1, 0, 27, 2);
+      const mTurn = mMul(mT(0,42+ex*24,0), mRY((st.curr[0]-90)*Math.PI/180));
+      cyl(faces,mTurn,46,4.5,20,'#3b5978',1,0);
+      box(faces,mTurn,28,34,22,'#3b5978',1,0,21,0);
+      box(faces,mTurn,23,13,23,'#2563eb',1,0,27,2);
 
-      // ---- Part 3: First Arm Link (95mm) ----
-      // Joint 1 pitch: 90° = vertical up
-      const j1Angle = ((state.curr[1] - 90) * Math.PI) / 180;
-      let mArm1 = matMul(mTurn, matTranslate(0, 28 + ex * 22, 16 + ex * 16));
-      mArm1 = matMul(mArm1, matRotZ(-j1Angle));
-      // Two side rails + rounded ends (mimics weight-reduction slot)
-      addBox(faces, mArm1, 7, 95, 10, '#3b5978', 1, -8, 47.5, 0);
-      addBox(faces, mArm1, 7, 95, 10, '#3b5978', 1, 8, 47.5, 0);
-      addBox(faces, mArm1, 24, 18, 10, '#3b5978', 1, 0, 4, 0);
-      addBox(faces, mArm1, 24, 22, 10, '#3b5978', 1, 0, 92, 0);
-      // Servo 3 (Joint 2) at top of Arm 1
-      addBox(faces, mArm1, 13, 23, 22, '#2563eb', 1, 0, 95, -8);
+      let mA1 = mMul(mTurn, mT(0,28+ex*20,16+ex*14));
+      mA1 = mMul(mA1, mRZ(-(st.curr[1]-90)*Math.PI/180));
+      box(faces,mA1,7,95,10,'#3b5978',1,-8,47.5,0); box(faces,mA1,7,95,10,'#3b5978',1,8,47.5,0);
+      box(faces,mA1,24,18,10,'#3b5978',1,0,4,0); box(faces,mA1,24,22,10,'#3b5978',1,0,92,0);
+      box(faces,mA1,13,23,22,'#2563eb',1,0,95,-8);
 
-      // ---- Part 4: Second Arm Link (95mm) ----
-      // Joint 2 angle: 90° = horizontal forward
-      const j2Angle = ((state.curr[2] - 90) * Math.PI) / 180;
-      let mArm2 = matMul(mArm1, matTranslate(0, 95 + ex * 22, 12 + ex * 14));
-      mArm2 = matMul(mArm2, matRotZ(-Math.PI / 2 - j2Angle));
-      addBox(faces, mArm2, 7, 95, 10, '#476b8f', 1, -8, 47.5, 0);
-      addBox(faces, mArm2, 7, 95, 10, '#476b8f', 1, 8, 47.5, 0);
-      addBox(faces, mArm2, 24, 18, 10, '#476b8f', 1, 0, 4, 0);
-      addBox(faces, mArm2, 24, 22, 10, '#476b8f', 1, 0, 92, 0);
-      // Servo 4 (Claw) at tip of Arm 2
-      addBox(faces, mArm2, 13, 23, 22, '#2563eb', 1, 0, 95, 8);
+      let mA2 = mMul(mA1, mT(0,95+ex*20,12+ex*12));
+      mA2 = mMul(mA2, mRZ(-Math.PI/2-(st.curr[2]-90)*Math.PI/180));
+      box(faces,mA2,7,95,10,'#476b8f',1,-8,47.5,0); box(faces,mA2,7,95,10,'#476b8f',1,8,47.5,0);
+      box(faces,mA2,24,18,10,'#476b8f',1,0,4,0); box(faces,mA2,24,22,10,'#476b8f',1,0,92,0);
+      box(faces,mA2,13,23,22,'#2563eb',1,0,95,8);
 
-      // ---- Part 5 / 6: End Effector (Claw or Gold Magnet Head) ----
-      const mHead = matMul(mArm2, matTranslate(0, 95 + ex * 22, -6));
-      if (state.magnets) {
-        // Interchangeable Gold Magnet Head (matches Step6.png!)
-        addBox(faces, mHead, 10, 34, 6, '#3b5978', 1, 0, 17, -6);
-        addBox(faces, mHead, 20, 20, 16, '#d97706', 1, 0, 36, -6);
-      } else {
-        // Animated 2-finger gripper driven by Servo 4
-        const spread = ((state.curr[3] / 180) * 0.55) + 0.08;
-        const mJawL = matMul(mHead, matRotZ(spread));
-        const mJawR = matMul(mHead, matRotZ(-spread));
-        addBox(faces, mJawL, 6, 38, 8, '#38bdf8', 1, 4, 19, 0);
-        addBox(faces, mJawR, 6, 38, 8, '#38bdf8', 1, -4, 19, 0);
+      // Modular Quick-Swap End-Effector
+      const mH = mMul(mA2, mT(0,95+ex*20,-6));
+      if (st.head === 'parallel') {
+        // Parallel Geared Gripper (pads stay parallel!)
+        const gap = (st.curr[3] / 180) * 18 + 4;
+        box(faces, mH, 26, 10, 8, '#334155', 1, 0, 5, 0);
+        box(faces, mH, 6, 26, 8, '#38bdf8', 1, -gap, 22, 0);
+        box(faces, mH, 6, 26, 8, '#38bdf8', 1,  gap, 22, 0);
+        box(faces, mH, 8, 16, 11, '#0284c7', 1, -gap + 2, 34, 0);
+        box(faces, mH, 8, 16, 11, '#0284c7', 1,  gap - 2, 34, 0);
+      } else if (st.head === 'curved') {
+        // Curved Cylinder / Bottle Gripper
+        const sp = st.curr[3]/180*0.48 + 0.08;
+        const mL = mMul(mH, mRZ(sp)), mR = mMul(mH, mRZ(-sp));
+        box(faces, mL, 7, 22, 9, '#06b6d4', 1, 8, 14, 0);
+        box(faces, mL, 7, 20, 9, '#0891b2', 1, 4, 32, 0);
+        box(faces, mR, 7, 22, 9, '#06b6d4', 1, -8, 14, 0);
+        box(faces, mR, 7, 20, 9, '#0891b2', 1, -4, 32, 0);
+      } else if (st.head === 'magnet') {
+        // Neodymium Magnet Head
+        box(faces, mH, 12, 34, 6, '#3b5978', 1, 0, 17, -6);
+        box(faces, mH, 22, 22, 14, '#d97706', 1, 0, 36, -6);
+      } else if (st.head === 'pen') {
+        // Pen / Stylus Plotter Holder + Pen
+        box(faces, mH, 14, 28, 7, '#3b5978', 1, 0, 14, 0);
+        cyl(faces, mH, 10, 20, 14, '#a855f7', 1, 22);
+        cyl(faces, mH, 4.5, 52, 12, '#f43f5e', 1, 6);
+      } else if (st.head === 'sensor') {
+        // Ultrasonic Sensor / ESP32-CAM Mount
+        box(faces, mH, 14, 24, 6, '#3b5978', 1, 0, 12, 0);
+        box(faces, mH, 36, 6, 22, '#64748b', 1, 0, 26, 6);
+        cyl(faces, mMul(mH, mT(-9, 29, 6)), 6, 8, 12, '#e2e8f0', 1, 0);
+        cyl(faces, mMul(mH, mT( 9, 29, 6)), 6, 8, 12, '#e2e8f0', 1, 0);
       }
 
-      // ---- Painter's Algorithm Sort & Flat Directional Shading ----
-      const lightDir = vNorm([0.5, 0.85, 0.6]);
-      const projected = faces.map(f => {
-        const p2 = f.pts.map(p => project(p, W, H));
-        const avgZ = p2.reduce((s, p) => s + p.z, 0) / p2.length;
-        const n = vNorm(vCross(vSub(f.pts[1], f.pts[0]), vSub(f.pts[2], f.pts[0])));
-        const diff = Math.abs(vDot(n, lightDir));
-        const shade = 0.52 + diff * 0.55;
-        return { p2, avgZ, color: f.color, alpha: f.alpha, shade };
+      const L = vNorm([0.5,0.85,0.6]);
+      const pf = faces.map(f => {
+        const p2 = f.pts.map(p=>proj(p,W,H));
+        const z = p2.reduce((s,p)=>s+p.z,0)/p2.length;
+        const n = vNorm(vCross(vSub(f.pts[1],f.pts[0]), vSub(f.pts[2],f.pts[0])));
+        return { p2, z, col:f.col, a:f.a, sh: 0.52 + Math.abs(vDot(n,L))*0.55 };
       });
-
-      projected.sort((a, b) => b.avgZ - a.avgZ);
-
-      for (const f of projected) {
-        ctx.beginPath();
-        ctx.moveTo(f.p2[0].x, f.p2[0].y);
-        for (let i = 1; i < f.p2.length; i++) {
-          ctx.lineTo(f.p2[i].x, f.p2[i].y);
-        }
+      pf.sort((a,b)=>b.z-a.z);
+      for (const f of pf) {
+        ctx.beginPath(); ctx.moveTo(f.p2[0].x,f.p2[0].y);
+        for (let i=1;i<f.p2.length;i++) ctx.lineTo(f.p2[i].x,f.p2[i].y);
         ctx.closePath();
-        ctx.fillStyle = shadeHex(f.color, f.shade, f.alpha);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(15,23,42,${f.alpha * 0.28})`;
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
+        ctx.fillStyle = shade(f.col,f.sh,f.a); ctx.fill();
+        ctx.strokeStyle = `rgba(15,23,42,${f.a*0.25})`; ctx.lineWidth = 0.6; ctx.stroke();
       }
-
-      requestAnimationFrame(drawFrame);
+      requestAnimationFrame(tick);
     }
-
-    requestAnimationFrame(drawFrame);
+    requestAnimationFrame(tick);
   </script>
 </body>
 </html>

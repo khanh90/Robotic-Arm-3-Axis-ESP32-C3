@@ -41,17 +41,20 @@ Firmware và giao diện web điều khiển cánh tay robot 3 trục (+ kẹp g
 
 ## Bản in 3D tối ưu (`3d_models/`)
 
-Toàn bộ chi tiết cơ khí được thiết kế lại bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn 7 file STL in không cần support (**Support-Free FDM**):
+Toàn bộ chi tiết cơ khí được thiết kế bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn **10 file STL** in không cần support (**Support-Free FDM**), kèm hệ thống **đầu gắp đa dụng tháo lắp nhanh (2 ốc M3)**:
 
 | File STL | Mô tả & Điểm tối ưu | Số lượng |
 | --- | --- | :---: |
 | `01_base_housing.stl` | Đế tròn Ø96mm, lỗ **Jack DC 5V**, khe **USB-C** nạp code không cần tháo đế, 8 gờ đỡ mâm xoay | 1 |
 | `02_turntable_plate.stl` | Mâm xoay Ø92mm + tháp gắn Servo Khớp 1 gia cố gân + khe luồn dây xuống đế | 1 |
 | `03_arm_link1.stl` | Cánh tay dưới 95mm, khoét giảm tải, rãnh đi dây, hốc âm cần servo SG90 | 1 |
-| `04_arm_link2.stl` | Cánh tay trên 95mm + giá gắn Servo kẹp gắp / đầu nam châm | 1 |
-| `05_claw_jaw.stl` | Ngàm kẹp gắp có răng bám (dùng với Servo 4) | 2 |
-| `06_magnet_holder.stl` | Đầu gắn nam châm Neodymium Ø10×3mm (thay thế kẹp khi bật Magnets Mode) | 1 |
+| `04_arm_link2.stl` | Cánh tay trên 95mm + giá gắn Servo 4 / đầu đa dụng tháo lắp nhanh | 1 |
+| `05_claw_jaw.stl` | **Ngàm kẹp song song có bánh răng** (mặt kẹp phẳng chống trượt + rãnh chữ V kẹp vật tròn & vuông) | 2 |
+| `06_magnet_holder.stl` | **Đầu nam châm** Neodymium Ø10×3mm (hút ốc vít / linh kiện kim loại) | 1 |
 | `07_base_bottom_cover.stl` | Nắp đáy tích hợp **khay gài ESP32-C3 SuperMini**, **kẹp tụ 470–1000µF**, khe tản nhiệt & **hốc đối trọng Ø34mm** | 1 |
+| `08_curved_jaw.stl` | **Ngàm cong ôm vật trụ/cầu** (Ø15–45mm: pin, bút, ống, bóng nhỏ) | 2 |
+| `09_pen_holder.stl` | **Đầu kẹp bút / Stylus** (Ø8–12mm có lỗ vít M3 siết chặt — vẽ mini / bấm màn hình) | 1 |
+| `10_sensor_cam_mount.stl` | **Giá gắn Cảm biến / ESP32-CAM / Laser** (gắn HC-SR04, camera mini, đèn laser) | 1 |
 
 **Thông số cắt lớp (Slicer) khuyến nghị:** PLA/PETG, chiều cao lớp `0.2mm`, infill `20%` (Gyroid/Grid), `3` wall loops, **không cần support**.
 

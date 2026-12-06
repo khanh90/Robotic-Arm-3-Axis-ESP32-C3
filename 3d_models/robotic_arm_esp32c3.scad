@@ -278,46 +278,132 @@ module arm_link2() {
 }
 
 // ============================================================================
-// Part 5: Gripper Jaw (for Servo 4)
+// Part 5: Parallel Geared Gripper Jaw (Print x2 — Flat + V-groove multi-grip)
 // ============================================================================
 module claw_jaw() {
-    JAW_L = 42;
-    JAW_H = 6;
+    JAW_L = 44;
+    JAW_H = 7;
     difference() {
         union() {
-            rounded_bar(JAW_L, 12, JAW_H);
-            // Angled gripping pad at tip
-            translate([JAW_L, -4, 0])
-                rotate([0, 0, -25])
-                    rounded_bar(16, 8, JAW_H);
+            // Pivot hub with integrated gear teeth sector for synchronized dual-jaw grip
+            cylinder(d = 16, h = JAW_H);
+            for (a = [-55:22:55]) {
+                rotate([0, 0, a])
+                    translate([8.2, 0, JAW_H / 2])
+                        cube([2.6, 2.2, JAW_H], center = true);
+            }
+            // Offset parallel arm
+            translate([0, -2, 0])
+                rounded_bar(JAW_L - 10, 10, JAW_H);
+            // Wide flat + V-groove gripping pad (keeps contact parallel on cubes & cylinders)
+            translate([JAW_L - 10, -7, 0])
+                cube([18, 12, JAW_H + 3]);
         }
         // SG90 horn recess at pivot
         servo_horn_recess(HORN_DEPTH);
-        // Grip teeth notches
-        for (i = [0:3]) {
-            translate([JAW_L + 2 + i * 3.2, -6.5 - i * 1.4, -0.1])
-                cylinder(d = 2, h = JAW_H + 1);
+        // Anti-slip serrations + V-groove for round objects on inner pad face
+        for (i = [0:4]) {
+            translate([JAW_L - 8 + i * 3.5, -7.2, -0.1])
+                cylinder(d = 2.0, h = JAW_H + 3.5);
         }
+        translate([JAW_L - 1, -7.2, (JAW_H + 3) / 2])
+            rotate([0, 0, 45])
+                cube([4.5, 4.5, JAW_H + 4], center = true);
     }
 }
 
 // ============================================================================
-// Part 6: Interchangeable Magnet Holder Head (10x3mm Neodymium Magnet)
+// Part 6: Quick-Swap Magnet Holder Head (Ø10x3mm Neodymium Magnet)
 // ============================================================================
 module magnet_holder() {
     difference() {
         union() {
-            // Mounting arm
-            rounded_bar(38, 12, 6);
-            // Rounded magnet housing block (like Step6 gold head)
+            // Universal quick-swap mounting flange
+            rounded_bar(38, 14, 6);
+            // Rounded magnet housing block
             translate([38, 0, 0])
-                cylinder(d = 20, h = 12);
+                cylinder(d = 22, h = 12);
         }
-        // Pivot screw hole (M3)
+        // Dual M3 quick-swap holes
         cylinder(d = 3.2, h = 20, center = true);
+        translate([12, 0, 0]) cylinder(d = 3.2, h = 20, center = true);
         // Recessed Ø10.4 x 3.5mm neodymium magnet pocket on bottom
         translate([38, 0, -0.1])
             cylinder(d = 10.4, h = 3.6);
+    }
+}
+
+// ============================================================================
+// Part 8: Curved Cylinder / Bottle Gripper Jaw (Print x2)
+// ============================================================================
+module curved_jaw() {
+    JAW_H = 8;
+    difference() {
+        union() {
+            cylinder(d = 16, h = JAW_H);
+            // Curved crescent finger for gripping cylindrical/spherical objects (Ø15-45mm)
+            translate([26, 12, 0])
+                difference() {
+                    cylinder(d = 54, h = JAW_H);
+                    translate([0, 0, -0.1]) cylinder(d = 40, h = JAW_H + 1);
+                    translate([-30, 6, -0.1]) cube([60, 30, JAW_H + 1]);
+                    translate([16, -30, -0.1]) cube([20, 60, JAW_H + 1]);
+                }
+        }
+        servo_horn_recess(HORN_DEPTH);
+    }
+}
+
+// ============================================================================
+// Part 9: Universal Pen / Marker / Stylus Holder (Ø8-12mm + M3 clamp screw)
+// ============================================================================
+module pen_holder() {
+    H = 22;
+    difference() {
+        union() {
+            // Quick-swap mounting bar
+            rounded_bar(32, 14, 7);
+            // Vertical pen clamp barrel
+            translate([34, 0, 0])
+                cylinder(d = 20, h = H);
+            // Clamp screw boss
+            translate([44, 0, H / 2])
+                cube([8, 10, 12], center = true);
+        }
+        // Dual M3 quick-swap holes
+        cylinder(d = 3.2, h = 20, center = true);
+        translate([12, 0, 0]) cylinder(d = 3.2, h = 20, center = true);
+        // Through-hole for pen / stylus (Ø12.6mm)
+        translate([34, 0, -0.1])
+            cylinder(d = 12.6, h = H + 1);
+        // Side M3 thumbscrew hole to lock pen tightly
+        translate([44, 0, H / 2])
+            rotate([0, 90, 0])
+                cylinder(d = 2.8, h = 16, center = true);
+    }
+}
+
+// ============================================================================
+// Part 10: Mini Camera / Ultrasonic Sensor / Laser Universal Mount
+// ============================================================================
+module sensor_mount() {
+    difference() {
+        union() {
+            // Quick-swap mounting arm
+            rounded_bar(28, 14, 6);
+            // Universal L-bracket plate (36x24mm)
+            translate([28, -18, 0])
+                cube([5, 36, 24]);
+        }
+        // Dual M3 quick-swap holes
+        cylinder(d = 3.2, h = 20, center = true);
+        translate([12, 0, 0]) cylinder(d = 3.2, h = 20, center = true);
+        // Universal M2/M3 mounting slots (fits HC-SR04, ESP32-CAM, laser diode)
+        for (sy = [-11, 0, 11]) {
+            translate([30.5, sy, 14])
+                rotate([0, 90, 0])
+                    cylinder(d = 3.2, h = 10, center = true);
+        }
     }
 }
 
@@ -386,6 +472,9 @@ else if (PART == "arm2")      arm_link2();
 else if (PART == "claw")      claw_jaw();
 else if (PART == "magnet")    magnet_holder();
 else if (PART == "cover")     base_bottom_cover();
+else if (PART == "curved")    curved_jaw();
+else if (PART == "pen")       pen_holder();
+else if (PART == "sensor")    sensor_mount();
 else {
     // Assembled visual preview
     color("SlateGray") base_housing();
