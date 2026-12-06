@@ -1,0 +1,101 @@
+name: Build ESP32-C3 Firmware for Web Flasher
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'RoboticArm_ESP32C3/**'
+      - 'platformio.ini'
+      - '.github/workflows/build-web-flasher.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+
+      - name: Build ESP32-C3 SuperMini & DevKitM-1 firmware
+        run: |
+          pio run -e esp32-c3-supermini
+          pio run -e esp32-c3-devkitm-1
+
+      - name: Merge binaries for ESP Web Tools
+        run: |
+          mkdir -p docs/firmware
+          ESPTOOL="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
+          BOOT_APP0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+
+          python3 "$ESPTOOL" --chip esp32c3 merge_bin \
+            -o docs/firmware/firmware-esp32c3-supermini.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 4MB \
+            0x0 .pio/build/esp32-c3-supermini/bootloader.bin \
+            0x8000 .pio/build/esp32-c3-supermini/partitions.bin \
+            0xe000 "$BOOT_APP0" \
+            0x10000 .pio/build/esp32-c3-supermini/firmware.bin
+
+          python3 "$ESPTOOL" --chip esp32c3 merge_bin \
+            -o docs/firmware/firmware-esp32c3-devkitm1.bin \
+            --flash_mode dio --flash_freq 80m --flash_size 4MB \
+            0x0 .pio/build/esp32-c3-devkitm-1/bootloader.bin \
+            0x8000 .pio/build/esp32-c3-devkitm-1/partitions.bin \
+            0xe000 "$BOOT_APP0" \
+            0x10000 .pio/build/esp32-c3-devkitm-1/firmware.bin
+
+          cat > docs/firmware/manifest-supermini.json << 'EOF'
+          {
+            "name": "Robotic Arm 3-Axis (ESP32-C3 SuperMini)",
+            "version": "1.0.0",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32-C3",
+                "parts": [
+                  { "path": "firmware-esp32c3-supermini.bin", "offset": 0 }
+                ]
+              }
+            ]
+          }
+          EOF
+
+          cat > docs/firmware/manifest-devkitm1.json << 'EOF'
+          {
+            "name": "Robotic Arm 3-Axis (ESP32-C3 DevKitM-1)",
+            "version": "1.0.0",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32-C3",
+                "parts": [
+                  { "path": "firmware-esp32c3-devkitm1.bin", "offset": 0 }
+                ]
+              }
+            ]
+          }
+          EOF
+
+          ls -lh docs/firmware/
+
+      - name: Commit built firmware to docs/firmware
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/firmware/
+          if git diff --staged --quiet; then
+            echo "No firmware binary changes to commit."
+          else
+            git commit -m "chore: update pre-built ESP32-C3 web flasher binaries [skip ci]"
+            git push
+          fi

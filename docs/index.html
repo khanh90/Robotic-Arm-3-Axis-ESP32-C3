@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Robotic Arm 3-Axis — ESP32-C3 Web Control App</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
   <style>
     :root {
       --bg: #0b1120;
@@ -47,6 +48,31 @@
         </button>
       </div>
     </header>
+
+    <!-- Web Flasher Bar (ESP Web Tools) -->
+    <section class="bg-[#111827] border border-sky-500/30 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="text-xs space-y-1">
+        <div class="text-sm font-semibold text-sky-300">⚡ Nạp Firmware ESP32-C3 trực tiếp trên Web (Không cần Arduino IDE)</div>
+        <p class="text-slate-400">
+          Dùng <b>Chrome / Edge</b>, rút nguồn Adapter 5V ngoài, cắm cáp <b>USB-C</b> vào ESP32-C3 rồi bấm nút nạp.
+          Nạp xong mạch tự phát Wi-Fi <code class="text-slate-200">RoboticArm-C3</code> (mật khẩu <code class="text-slate-200">12345678</code>) → truy cập <code class="text-slate-200">http://192.168.4.1</code>.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+        <select id="board-select" onchange="document.getElementById('flash-btn').setAttribute('manifest', this.value)"
+          class="px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 focus:outline-none focus:border-sky-400">
+          <option value="./firmware/manifest-supermini.json">ESP32-C3 SuperMini / XIAO (USB-C)</option>
+          <option value="./firmware/manifest-devkitm1.json">ESP32-C3 DevKitM-1 (UART)</option>
+        </select>
+        <esp-web-install-button id="flash-btn" manifest="./firmware/manifest-supermini.json">
+          <button slot="activate" class="px-4 py-2 rounded-lg font-semibold bg-emerald-400 text-slate-950 hover:bg-emerald-300 transition cursor-pointer">
+            ⚡ Nạp Firmware ESP32-C3
+          </button>
+          <span slot="unsupported" class="text-rose-400">Vui lòng mở bằng Chrome hoặc Edge trên máy tính</span>
+          <span slot="not-allowed" class="text-rose-400">Cần mở qua HTTPS (GitHub Pages)</span>
+        </esp-web-install-button>
+      </div>
+    </section>
 
     <!-- Main Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
