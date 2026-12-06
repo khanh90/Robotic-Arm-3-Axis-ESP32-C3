@@ -41,7 +41,9 @@ Firmware và giao diện web điều khiển cánh tay robot 3 trục (+ kẹp g
 
 ## Bản in 3D tối ưu (`3d_models/`)
 
-Toàn bộ chi tiết cơ khí được thiết kế bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn **10 file STL** in không cần support (**Support-Free FDM**), kèm hệ thống **đầu gắp đa dụng tháo lắp nhanh (2 ốc M3)**:
+Toàn bộ chi tiết cơ khí được thiết kế bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn **10 file STL** in không cần support (**Support-Free FDM**), kèm hệ thống **đầu gắp đa dụng tháo lắp nhanh (2 ốc M3)**.
+
+> **Tải nhanh tất cả trong 1 file `.3mf`:** [RoboticArm_ESP32C3_AllParts.3mf](3d_models/RoboticArm_ESP32C3_AllParts.3mf) — gom đủ cả 12 chi tiết (đặt sẵn đúng số lượng, tách từng object riêng để mở trực tiếp trong Bambu Studio / OrcaSlicer / PrusaSlicer / Cura).
 
 | File STL | Mô tả & Điểm tối ưu | Số lượng |
 | --- | --- | :---: |
