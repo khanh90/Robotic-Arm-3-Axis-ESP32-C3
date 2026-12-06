@@ -24,8 +24,8 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install PlatformIO
-        run: pip install --upgrade platformio
+      - name: Install PlatformIO & esptool
+        run: pip install --upgrade platformio esptool
 
       - name: Build ESP32-C3 SuperMini & DevKitM-1 firmware
         run: |
@@ -35,10 +35,9 @@ jobs:
       - name: Merge binaries for ESP Web Tools
         run: |
           mkdir -p docs/firmware
-          ESPTOOL="$HOME/.platformio/packages/tool-esptoolpy/esptool.py"
-          BOOT_APP0="$HOME/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin"
+          BOOT_APP0="$(find "$HOME/.platformio/packages" -name 'boot_app0.bin' | head -n 1)"
 
-          python3 "$ESPTOOL" --chip esp32c3 merge_bin \
+          python3 -m esptool --chip esp32c3 merge_bin \
             -o docs/firmware/firmware-esp32c3-supermini.bin \
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
             0x0 .pio/build/esp32-c3-supermini/bootloader.bin \
@@ -46,7 +45,7 @@ jobs:
             0xe000 "$BOOT_APP0" \
             0x10000 .pio/build/esp32-c3-supermini/firmware.bin
 
-          python3 "$ESPTOOL" --chip esp32c3 merge_bin \
+          python3 -m esptool --chip esp32c3 merge_bin \
             -o docs/firmware/firmware-esp32c3-devkitm1.bin \
             --flash_mode dio --flash_freq 80m --flash_size 4MB \
             0x0 .pio/build/esp32-c3-devkitm-1/bootloader.bin \

@@ -77,7 +77,15 @@ Robotic-Arm-3-Axis-ESP32-C3/
 
 ## Hướng dẫn nạp code
 
-### 1. Cấu hình Wi-Fi (tùy chọn)
+### Cách 1: Nạp trực tiếp trên trình duyệt (Khuyến nghị — Không cần cài Arduino IDE)
+1. Mở **Chrome** hoặc **Edge** trên máy tính và truy cập: https://khanh90.github.io/Robotic-Arm-3-Axis-ESP32-C3/
+2. **Rút nguồn Adapter 5V ngoài**, cắm cáp **USB-C** từ máy tính vào mạch ESP32-C3.
+3. Chọn đúng loại mạch (**ESP32-C3 SuperMini / XIAO** hoặc **ESP32-C3 DevKitM-1**) và bấm nút **⚡ Nạp Firmware ESP32-C3** → chọn cổng COM → chờ ~15 giây.
+4. Nạp xong rút USB-C, cắm nguồn Adapter 5V, kết nối Wi-Fi **`RoboticArm-C3`** (mật khẩu **`12345678`**) và mở **`http://192.168.4.1`**.
+
+> *Nếu muốn cấu hình sẵn Wi-Fi nhà bạn hoặc tùy chỉnh giới hạn góc servo, hãy dùng Cách 2 (Arduino IDE) hoặc Cách 3 (PlatformIO) bên dưới.*
+
+### 1. Cấu hình Wi-Fi (tùy chọn khi tự build)
 Mở [RoboticArm_ESP32C3/config.h](RoboticArm_ESP32C3/config.h) và sửa:
 ```cpp
 #define WIFI_SSID     "TEN_WIFI_CUA_BAN"
