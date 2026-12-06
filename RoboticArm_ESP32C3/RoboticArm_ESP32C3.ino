@@ -144,31 +144,49 @@ String buildStateJson() {
 }
 
 // ============================================================================
-// HTTP Route Handlers
+// HTTP Route Handlers (with CORS for standalone Web Control App)
 // ============================================================================
+void sendJson(int code, const String &body) {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+  server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+  server.send(code, "application/json", body);
+}
+
 void handleRoot() {
   server.send_P(200, "text/html", WEB_UI_HTML);
 }
 
 void handleState() {
-  server.send(200, "application/json", buildStateJson());
+  sendJson(200, buildStateJson());
 }
 
 void handleServo() {
   if (!server.hasArg("id") || !server.hasArg("angle")) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"missing id or angle\"}");
+    sendJson(400, "{\"ok\":false,\"error\":\"missing id or angle\"}");
     return;
   }
 
   int id = server.arg("id").toInt();
   int angle = server.arg("angle").toInt();
   if (id < 1 || id > static_cast<int>(NUM_SERVOS)) {
-    server.send(400, "application/json", "{\"ok\":false,\"error\":\"invalid id\"}");
+    sendJson(400, "{\"ok\":false,\"error\":\"invalid id\"}");
     return;
   }
 
   bool ok = setAxisTarget(static_cast<size_t>(id - 1), angle);
-  server.send(200, "application/json", ok ? "{\"ok\":true}" : "{\"ok\":false,\"reason\":\"locked\"}");
+  sendJson(200, ok ? "{\"ok\":true}" : "{\"ok\":false,\"reason\":\"locked\"}");
+}
+
+// Batch move multiple axes at once: /api/move?s1=90&s2=120&s3=60&s4=30
+void handleMove() {
+  for (size_t i = 0; i < NUM_SERVOS; i++) {
+    String key = "s" + String(i + 1);
+    if (server.hasArg(key)) {
+      setAxisTarget(i, server.arg(key).toInt());
+    }
+  }
+  sendJson(200, buildStateJson());
 }
 
 void handleMagnets() {
@@ -176,30 +194,38 @@ void handleMagnets() {
     String s = server.arg("state");
     magnetsEnabled = (s == "on" || s == "1" || s == "true");
   }
-  server.send(200, "application/json", buildStateJson());
+  sendJson(200, buildStateJson());
 }
 
 void handleSpeed() {
   if (server.hasArg("delay")) {
     stepDelayMs = constrain(server.arg("delay").toInt(), MIN_STEP_DELAY_MS, MAX_STEP_DELAY_MS);
   }
-  server.send(200, "application/json", buildStateJson());
+  sendJson(200, buildStateJson());
 }
 
 void handleHome() {
   for (size_t i = 0; i < NUM_SERVOS; i++) {
     setAxisTarget(i, axes[i].homePos);
   }
-  server.send(200, "application/json", buildStateJson());
+  sendJson(200, buildStateJson());
 }
 
 void handleDetach() {
   detachAllAxes();
-  server.send(200, "application/json", buildStateJson());
+  sendJson(200, buildStateJson());
 }
 
 // Backwards-compatible handler for original URLs (/servo1=90, /magnets=on, /speed=10)
 void handleNotFound() {
+  if (server.method() == HTTP_OPTIONS) {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+    server.send(204);
+    return;
+  }
+
   String uri = server.uri();
 
   for (size_t i = 0; i < NUM_SERVOS; i++) {
@@ -207,24 +233,24 @@ void handleNotFound() {
     if (uri.startsWith(prefix)) {
       int angle = uri.substring(prefix.length()).toInt();
       setAxisTarget(i, angle);
-      server.send(200, "application/json", "{\"ok\":true}");
+      sendJson(200, "{\"ok\":true}");
       return;
     }
   }
 
   if (uri.startsWith("/magnets=")) {
     magnetsEnabled = uri.endsWith("on");
-    server.send(200, "application/json", "{\"ok\":true}");
+    sendJson(200, "{\"ok\":true}");
     return;
   }
 
   if (uri.startsWith("/speed=")) {
     stepDelayMs = constrain(uri.substring(7).toInt(), MIN_STEP_DELAY_MS, MAX_STEP_DELAY_MS);
-    server.send(200, "application/json", "{\"ok\":true}");
+    sendJson(200, "{\"ok\":true}");
     return;
   }
 
-  server.send(404, "application/json", "{\"ok\":false,\"error\":\"not found\"}");
+  sendJson(404, "{\"ok\":false,\"error\":\"not found\"}");
 }
 
 // ============================================================================
@@ -328,6 +354,7 @@ void setup() {
   server.on("/", HTTP_GET, handleRoot);
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/api/servo", HTTP_GET, handleServo);
+  server.on("/api/move", HTTP_GET, handleMove);
   server.on("/api/magnets", HTTP_GET, handleMagnets);
   server.on("/api/speed", HTTP_GET, handleSpeed);
   server.on("/api/home", HTTP_GET, handleHome);

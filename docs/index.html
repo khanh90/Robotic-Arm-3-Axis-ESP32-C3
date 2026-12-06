@@ -3,110 +3,433 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robotic Arm 3-Axis — ESP32-C3 Web Control App</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <title>Robotic Arm 3-Axis ESP32-C3 — Modular 3D Demo</title>
   <style>
     :root {
-      --background: #0b1120;
+      --bg: #0b1120;
       --card: #111827;
-      --card-border: #1e293b;
-      --foreground: #f1f5f9;
-      --muted-foreground: #94a3b8;
-      --primary: #38bdf8;
-      --primary-foreground: #0f172a;
       --border: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
     }
-    body { background: var(--background) !important; padding: 20px !important; max-width: 960px; margin: 0 auto !important; }
+    body { background: var(--bg); color: var(--text); }
     canvas { touch-action: none; }
   </style>
 </head>
-<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
-  <div class="py-1 space-y-2 min-w-0">
-    <!-- Top compact bar -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
-      <div class="flex items-center gap-1.5">
-        <button id="v-assembled" onclick="setView('assembled')" class="px-2.5 py-1 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Lắp ráp</button>
-        <button id="v-xray" onclick="setView('xray')" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">X-Ray Đế</button>
-        <button id="v-exploded" onclick="setView('exploded')" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Tách 3D</button>
-      </div>
-      <div class="flex items-center gap-1.5">
-        <button id="btn-demo" onclick="toggleDemo()" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Demo Gắp</button>
-        <button onclick="goHome()" class="px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]">Home</button>
-      </div>
-    </div>
-
-    <!-- Compact 2-col layout (canvas + sliders) -->
-    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-      <div class="sm:col-span-7 relative rounded-lg overflow-hidden border border-[var(--card-border)]" style="height: 460px;">
-        <canvas id="c" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
-        <span id="hud" class="absolute top-2 left-2 text-xs px-2 py-0.5 rounded bg-[var(--background)]/80 border border-[var(--border)] font-mono tabular-nums pointer-events-none">
-          B:90° J1:90° J2:90° C:90°
-        </span>
-        <span class="absolute bottom-2 left-2 text-xs text-[var(--muted-foreground)] pointer-events-none">
-          Kéo xoay 3D • Cuộn phóng to
-        </span>
+<body class="antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
+    <!-- Top Bar: Title + ESP32-C3 Connection -->
+    <header class="bg-[#111827] border border-[#1e293b] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg font-bold tracking-tight">Robotic Arm 3-Axis — ESP32-C3 Control App</h1>
+          <span id="conn-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            Chế độ Mô phỏng
+          </span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">
+          Điều khiển trực tiếp qua Wi-Fi (ESP32-C3) hoặc mô phỏng offline • Phím tắt: <kbd class="px-1 py-0.5 bg-slate-800 rounded">A/D</kbd> Base, <kbd class="px-1 py-0.5 bg-slate-800 rounded">W/S</kbd> Khớp 1, <kbd class="px-1 py-0.5 bg-slate-800 rounded">Q/E</kbd> Khớp 2, <kbd class="px-1 py-0.5 bg-slate-800 rounded">Z/C</kbd> Kẹp
+        </p>
       </div>
 
-      <div class="sm:col-span-5 space-y-2.5 text-xs">
-        <div>
-          <div class="flex justify-between mb-0.5">
-            <span>Base <span class="text-[var(--muted-foreground)]">GPIO 4</span></span>
-            <span id="l1" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <input id="esp-url" type="text" value="http://robotic-arm.local" placeholder="http://192.168.4.1"
+          class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-100 w-48 focus:outline-none focus:border-sky-400" />
+        <button id="btn-connect" onclick="connectESP()"
+          class="px-3 py-1.5 rounded-lg font-semibold bg-sky-400 text-slate-950 hover:bg-sky-300 transition">
+          Kết nối ESP32-C3
+        </button>
+        <button id="btn-sim" onclick="switchToSim()"
+          class="px-3 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800 transition">
+          Mô phỏng
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Left: 3D Preview + Waypoint Sequencer -->
+      <div class="lg:col-span-7 space-y-4">
+        <div class="bg-[#111827] border border-[#1e293b] rounded-xl overflow-hidden">
+          <div class="relative w-full" style="height: 360px;">
+            <canvas id="scene" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+            <span id="hud" class="absolute top-3 left-3 text-xs px-2.5 py-1 rounded-full bg-slate-950/80 border border-slate-800 font-mono tabular-nums pointer-events-none">
+              B:90° J1:90° J2:90° C:90°
+            </span>
+            <span id="telemetry" class="absolute bottom-3 left-3 text-xs px-2.5 py-1 rounded bg-slate-950/80 border border-slate-800 text-slate-400 pointer-events-none">
+              Kéo chuột xoay 3D • Cuộn phóng to/thu nhỏ
+            </span>
           </div>
-          <input id="s1" type="range" min="0" max="180" value="90" oninput="setT(0,this.value)" class="w-full accent-[var(--primary)]" />
         </div>
-        <div>
-          <div class="flex justify-between mb-0.5">
-            <span>Khớp 1 <span class="text-[var(--muted-foreground)]">GPIO 5</span></span>
-            <span id="l2" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
+
+        <!-- Waypoint Sequencer -->
+        <div class="bg-[#111827] border border-[#1e293b] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold">Kịch bản tự động (Waypoint Sequencer)</h2>
+              <p class="text-xs text-slate-400">Lưu từng tư thế và phát lại liên tục trên cánh tay robot</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <button onclick="saveWaypoint()" class="px-2.5 py-1.5 rounded-lg font-semibold bg-sky-400 text-slate-950 hover:bg-sky-300">+ Lưu bước</button>
+              <button id="btn-play" onclick="togglePlay(false)" class="px-2.5 py-1.5 rounded-lg font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/30">Chạy 1 lần</button>
+              <button id="btn-loop" onclick="togglePlay(true)" class="px-2.5 py-1.5 rounded-lg font-medium bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/30">Lặp</button>
+              <button onclick="loadSampleSeq()" class="px-2.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-900 hover:bg-slate-800">Tải mẫu gắp</button>
+              <button onclick="clearWaypoints()" class="px-2.5 py-1.5 rounded-lg font-medium border border-rose-500/30 text-rose-300 hover:bg-rose-500/15">Xóa hết</button>
+            </div>
           </div>
-          <input id="s2" type="range" min="0" max="180" value="90" oninput="setT(1,this.value)" class="w-full accent-[var(--primary)]" />
+
+          <div id="waypoint-list" class="space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
         </div>
-        <div>
-          <div class="flex justify-between mb-0.5">
-            <span>Khớp 2 <span class="text-[var(--muted-foreground)]">GPIO 6</span></span>
-            <span id="l3" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
+      </div>
+
+      <!-- Right: 4-Axis Sliders & Settings -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="bg-[#111827] border border-[#1e293b] rounded-xl p-4 space-y-4">
+          <h2 class="text-sm font-semibold">Điều khiển 4 trục Servo</h2>
+
+          <!-- Axis 1 -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-medium">1. Base (Xoay đế) <span id="p1" class="text-slate-400">GPIO 4</span></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="nudge(0,-5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">-5°</button>
+                <span id="v1" class="font-mono tabular-nums font-bold text-sky-400 w-9 text-center">90°</span>
+                <button onclick="nudge(0,5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">+5°</button>
+              </div>
+            </div>
+            <input id="s1" type="range" min="0" max="180" value="90" oninput="onSlide(0, this.value)" class="w-full accent-sky-400 cursor-pointer" />
           </div>
-          <input id="s3" type="range" min="0" max="180" value="90" oninput="setT(2,this.value)" class="w-full accent-[var(--primary)]" />
+
+          <!-- Axis 2 -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-medium">2. First Joint (Khớp 1) <span id="p2" class="text-slate-400">GPIO 5</span></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="nudge(1,-5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">-5°</button>
+                <span id="v2" class="font-mono tabular-nums font-bold text-sky-400 w-9 text-center">90°</span>
+                <button onclick="nudge(1,5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">+5°</button>
+              </div>
+            </div>
+            <input id="s2" type="range" min="0" max="180" value="90" oninput="onSlide(1, this.value)" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+
+          <!-- Axis 3 -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-medium">3. Second Joint (Khớp 2) <span id="p3" class="text-slate-400">GPIO 6</span></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="nudge(2,-5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">-5°</button>
+                <span id="v3" class="font-mono tabular-nums font-bold text-sky-400 w-9 text-center">90°</span>
+                <button onclick="nudge(2,5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">+5°</button>
+              </div>
+            </div>
+            <input id="s3" type="range" min="0" max="180" value="90" oninput="onSlide(2, this.value)" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+
+          <!-- Axis 4 -->
+          <div class="space-y-1.5">
+            <div class="flex justify-between items-center text-xs">
+              <span class="font-medium">4. Claw (Kẹp gắp) <span id="p4" class="text-slate-400">GPIO 7</span></span>
+              <div class="flex items-center gap-1.5">
+                <button onclick="nudge(3,-5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">-5°</button>
+                <span id="v4" class="font-mono tabular-nums font-bold text-sky-400 w-9 text-center">90°</span>
+                <button onclick="nudge(3,5)" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700">+5°</button>
+              </div>
+            </div>
+            <input id="s4" type="range" min="0" max="180" value="90" oninput="onSlide(3, this.value)" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+
+          <!-- Magnets & Speed -->
+          <div class="pt-3 border-t border-slate-800 space-y-3 text-xs">
+            <label class="flex items-center justify-between cursor-pointer">
+              <div>
+                <div class="font-medium">Chế độ Nam châm (Magnets Mode)</div>
+                <div class="text-slate-400">Khóa Servo 4 khi lắp đầu nam châm</div>
+              </div>
+              <input id="magnets" type="checkbox" onchange="toggleMagnets(this.checked)" class="w-4 h-4 accent-sky-400 cursor-pointer" />
+            </label>
+
+            <div class="space-y-1">
+              <div class="flex justify-between">
+                <span class="font-medium">Tốc độ bước (Step Delay)</span>
+                <span id="vSpeed" class="font-mono tabular-nums font-semibold text-sky-400">10 ms</span>
+              </div>
+              <input id="speed" type="range" min="1" max="50" value="10" oninput="onSpeed(this.value)" class="w-full accent-sky-400 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="grid grid-cols-2 gap-2 pt-2 text-xs">
+            <button onclick="goHome()" class="py-2 rounded-lg font-semibold bg-sky-400 text-slate-950 hover:bg-sky-300 transition">
+              Home (90°)
+            </button>
+            <button onclick="relaxServos()" class="py-2 rounded-lg font-semibold border border-rose-500/40 text-rose-300 hover:bg-rose-500/15 transition">
+              Relax Servos (Ngắt PWM)
+            </button>
+          </div>
         </div>
-        <div>
-          <div class="flex justify-between mb-0.5">
-            <span>Kẹp gắp <span class="text-[var(--muted-foreground)]">GPIO 7</span></span>
-            <span id="l4" class="font-mono tabular-nums font-semibold text-[var(--primary)]">90°</span>
-          </div>
-          <input id="s4" type="range" min="0" max="180" value="90" oninput="setT(3,this.value)" class="w-full accent-[var(--primary)]" />
-        </div>
-        <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
-          <div class="text-[var(--muted-foreground)] font-medium">Đầu gắp đa dụng (Tháo lắp nhanh 2 ốc M3):</div>
-          <div class="grid grid-cols-2 gap-1">
-            <button id="h-parallel" onclick="setHead('parallel')" class="px-2 py-1 rounded text-left font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Kẹp song song</button>
-            <button id="h-curved" onclick="setHead('curved')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Ngàm cong trụ</button>
-            <button id="h-magnet" onclick="setHead('magnet')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Đầu nam châm</button>
-            <button id="h-pen" onclick="setHead('pen')" class="px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Kẹp bút / Stylus</button>
-            <button id="h-sensor" onclick="setHead('sensor')" class="col-span-2 px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]">Giá Cảm biến / ESP32-CAM</button>
-          </div>
+
+        <div class="bg-[#111827] border border-[#1e293b] rounded-xl p-3.5 text-xs text-slate-400 space-y-1">
+          <div class="font-semibold text-slate-200">Lưu ý khi kết nối từ GitHub Pages (HTTPS)</div>
+          <p>Trình duyệt có thể chặn gọi HTTP nội bộ (<code class="text-slate-300">http://robotic-arm.local</code>) từ trang HTTPS. Để điều khiển mạch thật không bị chặn, hãy mở trực tiếp địa chỉ IP của ESP32-C3 (ví dụ <code class="text-slate-300">http://robotic-arm.local</code> hoặc <code class="text-slate-300">http://192.168.4.1</code>) hoặc mở file <code class="text-slate-300">docs/index.html</code> trên máy tính.</p>
         </div>
       </div>
     </div>
   </div>
 
   <script>
-    const canvas = document.getElementById('c');
-    const ctx = canvas.getContext('2d');
-    const st = { curr:[90,90,90,90], target:[90,90,90,90], head:'parallel', view:'assembled', ex:0, exT:0, demo:true, step:0, lastStep:performance.now(), lastDemo:0 };
-    const cam = { yaw:0.65, pitch:0.35, zoom:1.0, drag:false, lx:0, ly:0 };
-    const seq = [[35,112,68,150],[35,132,55,25],[35,85,105,25],[145,85,105,25],[145,132,55,150],[90,90,90,90]];
-    document.getElementById('btn-demo').textContent = 'Dừng Demo';
+    const st = {
+      connected: false,
+      baseUrl: 'http://robotic-arm.local',
+      curr: [90, 90, 90, 90],
+      target: [90, 90, 90, 90],
+      speed: 10,
+      magnets: false,
+      waypoints: JSON.parse(localStorage.getItem('arm_waypoints') || '[]'),
+      playing: false,
+      loop: false,
+      playIdx: 0,
+      lastStep: performance.now(),
+      lastPlayAt: 0
+    };
 
-    let theme = { bg:'#0f172a', grid:'rgba(148,163,184,0.16)' };
-    function syncTheme() {
-      const s = getComputedStyle(document.documentElement);
-      const isLight = document.documentElement.classList.contains('light');
-      theme.bg = s.getPropertyValue('--card').trim() || (isLight ? '#f8fafc' : '#0f172a');
-      theme.grid = isLight ? 'rgba(15,23,42,0.10)' : 'rgba(148,163,184,0.14)';
+    const timers = {};
+    const pending = {};
+
+    // ---- ESP32-C3 API Communication ----
+    async function connectESP() {
+      const url = document.getElementById('esp-url').value.trim().replace(/\/+$/, '');
+      if (!url) return;
+      st.baseUrl = url;
+      setBadge('Đang kết nối...', 'bg-sky-500/15 text-sky-300 border-sky-500/30');
+      try {
+        const res = await fetch(st.baseUrl + '/api/state', { mode: 'cors' });
+        const data = await res.json();
+        st.connected = true;
+        applyStateFromESP(data);
+        setBadge('Đã kết nối ESP32-C3', 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+      } catch (e) {
+        st.connected = false;
+        setBadge('Lỗi kết nối (Đang mô phỏng)', 'bg-rose-500/15 text-rose-300 border-rose-500/30');
+      }
     }
-    syncTheme();
-    window.addEventListener('themechange', syncTheme);
+
+    function switchToSim() {
+      st.connected = false;
+      setBadge('Chế độ Mô phỏng', 'bg-amber-500/15 text-amber-300 border-amber-500/30');
+    }
+
+    function setBadge(text, cls) {
+      const el = document.getElementById('conn-badge');
+      el.textContent = text;
+      el.className = 'text-xs px-2.5 py-0.5 rounded-full border ' + cls;
+    }
+
+    function applyStateFromESP(d) {
+      for (let i = 0; i < 4; i++) {
+        const a = d['t' + (i + 1)];
+        st.target[i] = a;
+        st.curr[i] = d['s' + (i + 1)];
+        document.getElementById('s' + (i + 1)).value = a;
+        document.getElementById('v' + (i + 1)).textContent = a + '°';
+        if (d.pins && d.pins[i] !== undefined) {
+          document.getElementById('p' + (i + 1)).textContent = 'GPIO ' + d.pins[i];
+        }
+      }
+      st.magnets = !!d.magnets;
+      document.getElementById('magnets').checked = st.magnets;
+      document.getElementById('s4').disabled = st.magnets;
+      st.speed = d.speed || 10;
+      document.getElementById('speed').value = st.speed;
+      document.getElementById('vSpeed').textContent = st.speed + ' ms';
+      document.getElementById('telemetry').textContent =
+        `ESP32-C3 | PWM: ${d.attached ? 'Active' : 'Relaxed'} | Heap: ${Math.round((d.heap || 0)/1024)} KB` +
+        (d.rssi ? ` | RSSI: ${d.rssi} dBm` : ' | AP Mode');
+    }
+
+    function sendServo(idx, angle) {
+      if (!st.connected) return;
+      pending[idx] = angle;
+      if (!timers[idx]) {
+        timers[idx] = setTimeout(() => {
+          const val = pending[idx];
+          timers[idx] = null;
+          fetch(`${st.baseUrl}/api/servo?id=${idx + 1}&angle=${val}`).catch(() => switchToSim());
+        }, 45);
+      }
+    }
+
+    function sendBatchMove(pose) {
+      if (!st.connected) return;
+      fetch(`${st.baseUrl}/api/move?s1=${pose[0]}&s2=${pose[1]}&s3=${pose[2]}&s4=${pose[3]}`).catch(() => switchToSim());
+    }
+
+    // ---- Controls ----
+    function onSlide(idx, val) {
+      if (idx === 3 && st.magnets) return;
+      stopPlay();
+      const v = Math.max(0, Math.min(180, Number(val)));
+      st.target[idx] = v;
+      document.getElementById('s' + (idx + 1)).value = v;
+      document.getElementById('v' + (idx + 1)).textContent = v + '°';
+      sendServo(idx, v);
+    }
+
+    function nudge(idx, delta) {
+      onSlide(idx, st.target[idx] + delta);
+    }
+
+    function onSpeed(val) {
+      st.speed = Number(val);
+      document.getElementById('vSpeed').textContent = val + ' ms';
+      if (!st.connected) return;
+      clearTimeout(timers.speed);
+      timers.speed = setTimeout(() => {
+        fetch(`${st.baseUrl}/api/speed?delay=${val}`).catch(() => {});
+      }, 60);
+    }
+
+    function toggleMagnets(on) {
+      st.magnets = on;
+      document.getElementById('s4').disabled = on;
+      if (st.connected) {
+        fetch(`${st.baseUrl}/api/magnets?state=${on ? 'on' : 'off'}`).catch(() => {});
+      }
+    }
+
+    function goHome() {
+      stopPlay();
+      for (let i = 0; i < 4; i++) {
+        if (i === 3 && st.magnets) continue;
+        st.target[i] = 90;
+        document.getElementById('s' + (i + 1)).value = 90;
+        document.getElementById('v' + (i + 1)).textContent = '90°';
+      }
+      if (st.connected) {
+        fetch(st.baseUrl + '/api/home').then(r => r.json()).then(applyStateFromESP).catch(() => {});
+      }
+    }
+
+    function relaxServos() {
+      stopPlay();
+      if (st.connected) {
+        fetch(st.baseUrl + '/api/detach').then(r => r.json()).then(applyStateFromESP).catch(() => {});
+      } else {
+        document.getElementById('telemetry').textContent = 'Mô phỏng | PWM: Relaxed';
+      }
+    }
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'a') nudge(0, -5);
+      else if (k === 'd') nudge(0, 5);
+      else if (k === 'w') nudge(1, -5);
+      else if (k === 's') nudge(1, 5);
+      else if (k === 'q') nudge(2, -5);
+      else if (k === 'e') nudge(2, 5);
+      else if (k === 'z') nudge(3, -10);
+      else if (k === 'c') nudge(3, 10);
+    });
+
+    // ---- Waypoint Sequencer ----
+    function persistWaypoints() {
+      localStorage.setItem('arm_waypoints', JSON.stringify(st.waypoints));
+      renderWaypoints();
+    }
+
+    function saveWaypoint() {
+      st.waypoints.push([...st.target]);
+      persistWaypoints();
+    }
+
+    function deleteWaypoint(i) {
+      st.waypoints.splice(i, 1);
+      persistWaypoints();
+    }
+
+    function clearWaypoints() {
+      stopPlay();
+      st.waypoints = [];
+      persistWaypoints();
+    }
+
+    function loadSampleSeq() {
+      stopPlay();
+      st.waypoints = [
+        [35, 110, 70, 150],
+        [35, 132, 55, 150],
+        [35, 132, 55, 25],
+        [35, 85, 105, 25],
+        [145, 85, 105, 25],
+        [145, 132, 55, 25],
+        [145, 132, 55, 150],
+        [90, 90, 90, 90]
+      ];
+      persistWaypoints();
+    }
+
+    function jumpToWaypoint(i) {
+      stopPlay();
+      const p = st.waypoints[i];
+      if (!p) return;
+      for (let k = 0; k < 4; k++) {
+        if (k === 3 && st.magnets) continue;
+        st.target[k] = p[k];
+        document.getElementById('s' + (k + 1)).value = p[k];
+        document.getElementById('v' + (k + 1)).textContent = p[k] + '°';
+      }
+      sendBatchMove(p);
+    }
+
+    function togglePlay(loop) {
+      if (st.waypoints.length === 0) loadSampleSeq();
+      if (st.playing && st.loop === loop) {
+        stopPlay();
+        return;
+      }
+      st.playing = true;
+      st.loop = loop;
+      st.playIdx = 0;
+      st.lastPlayAt = 0;
+      updatePlayButtons();
+    }
+
+    function stopPlay() {
+      st.playing = false;
+      updatePlayButtons();
+    }
+
+    function updatePlayButtons() {
+      document.getElementById('btn-play').textContent = (st.playing && !st.loop) ? 'Dừng' : 'Chạy 1 lần';
+      document.getElementById('btn-loop').textContent = (st.playing && st.loop) ? 'Dừng lặp' : 'Lặp';
+      renderWaypoints();
+    }
+
+    function renderWaypoints() {
+      const box = document.getElementById('waypoint-list');
+      if (st.waypoints.length === 0) {
+        box.innerHTML = '<div class="text-slate-500 py-3 text-center">Chưa có bước nào. Kéo thanh trượt rồi bấm <b>+ Lưu bước</b> hoặc <b>Tải mẫu gắp</b>.</div>';
+        return;
+      }
+      box.innerHTML = st.waypoints.map((p, i) => `
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border ${st.playing && st.playIdx === i ? 'border-sky-400 bg-sky-400/10' : 'border-slate-800 bg-slate-900/60'}">
+          <button onclick="jumpToWaypoint(${i})" class="text-left font-mono tabular-nums flex-1 hover:text-sky-300">
+            #${i + 1}: Base ${p[0]}° · J1 ${p[1]}° · J2 ${p[2]}° · Claw ${p[3]}°
+          </button>
+          <button onclick="deleteWaypoint(${i})" class="text-rose-400 hover:text-rose-300 px-1.5">✕</button>
+        </div>
+      `).join('');
+    }
+    renderWaypoints();
+
+    // ---- 3D Arm Visualizer ----
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const cam = { yaw: 0.62, pitch: 0.35, zoom: 1.0, drag: false, lx: 0, ly: 0 };
 
     function resize() {
       const r = canvas.parentElement.getBoundingClientRect();
@@ -118,191 +441,145 @@
     window.addEventListener('resize', resize);
     resize();
 
-    canvas.addEventListener('pointerdown', e => { cam.drag=true; cam.lx=e.clientX; cam.ly=e.clientY; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointerdown', e => { cam.drag = true; cam.lx = e.clientX; cam.ly = e.clientY; canvas.setPointerCapture(e.pointerId); });
     canvas.addEventListener('pointermove', e => {
       if (!cam.drag) return;
-      cam.yaw += (e.clientX - cam.lx) * 0.009;
-      cam.pitch = Math.max(-0.2, Math.min(1.2, cam.pitch + (e.clientY - cam.ly) * 0.008));
+      cam.yaw += (e.clientX - cam.lx) * 0.008;
+      cam.pitch = Math.max(-0.2, Math.min(1.2, cam.pitch + (e.clientY - cam.ly) * 0.007));
       cam.lx = e.clientX; cam.ly = e.clientY;
     });
     canvas.addEventListener('pointerup', () => cam.drag = false);
-    canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.65, Math.min(1.7, cam.zoom - e.deltaY * 0.0008)); }, { passive:false });
+    canvas.addEventListener('wheel', e => { e.preventDefault(); cam.zoom = Math.max(0.65, Math.min(1.7, cam.zoom - e.deltaY * 0.0008)); }, { passive: false });
 
-    function isStaticHead() { return st.head === 'magnet' || st.head === 'pen' || st.head === 'sensor'; }
+    const vSub = (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]];
+    const vCross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    const vNorm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; };
+    const vDot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+    const mMul = (a, b) => { const o = new Array(16).fill(0); for (let r=0;r<4;r++) for (let c=0;c<4;c++) for (let k=0;k<4;k++) o[r*4+c]+=a[r*4+k]*b[k*4+c]; return o; };
+    const mT = (x, y, z) => [1,0,0,x, 0,1,0,y, 0,0,1,z, 0,0,0,1];
+    const mRY = a => { const c=Math.cos(a),s=Math.sin(a); return [c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]; };
+    const mRZ = a => { const c=Math.cos(a),s=Math.sin(a); return [c,-s,0,0, s,c,0,0, 0,0,1,0, 0,0,0,1]; };
+    const xform = (m, p) => [m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3], m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7], m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11]];
 
-    function setT(i, v) {
-      if (i===3 && isStaticHead()) return;
-      st.demo = false; document.getElementById('btn-demo').textContent = 'Demo Gắp';
-      st.target[i] = Number(v); document.getElementById('l'+(i+1)).textContent = v + '°';
+    function shade(hex, f) {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${Math.min(255,((n>>16)&255)*f|0)},${Math.min(255,((n>>8)&255)*f|0)},${Math.min(255,(n&255)*f|0)})`;
     }
-    function setHead(h) {
-      st.head = h;
-      document.getElementById('s4').disabled = isStaticHead();
-      ['parallel','curved','magnet','pen','sensor'].forEach(k => {
-        const span = k === 'sensor' ? 'col-span-2 ' : '';
-        document.getElementById('h-'+k).className = span + (k===h
-          ? 'px-2 py-1 rounded text-left font-medium bg-[var(--primary)] text-[var(--primary-foreground)]'
-          : 'px-2 py-1 rounded text-left font-medium border border-[var(--border)] bg-[var(--card)]');
-      });
-    }
-    function goHome() {
-      st.demo = false; document.getElementById('btn-demo').textContent = 'Demo Gắp';
-      for (let i=0;i<4;i++) { if(i===3&&isStaticHead()) continue; st.target[i]=90; document.getElementById('s'+(i+1)).value=90; document.getElementById('l'+(i+1)).textContent='90°'; }
-    }
-    function toggleDemo() {
-      st.demo = !st.demo; st.step = 0; st.lastDemo = 0;
-      document.getElementById('btn-demo').textContent = st.demo ? 'Dừng Demo' : 'Demo Gắp';
-    }
-    function setView(m) {
-      st.view = m; st.exT = (m === 'exploded') ? 1 : 0;
-      ['assembled','xray','exploded'].forEach(k => {
-        document.getElementById('v-'+k).className = k===m
-          ? 'px-2.5 py-1 rounded-md font-medium bg-[var(--primary)] text-[var(--primary-foreground)]'
-          : 'px-2.5 py-1 rounded-md font-medium border border-[var(--border)] bg-[var(--card)]';
-      });
-    }
-
-    const vSub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
-    const vCross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-    const vNorm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l];};
-    const vDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-    const mMul=(a,b)=>{const o=new Array(16).fill(0);for(let r=0;r<4;r++)for(let c=0;c<4;c++)for(let k=0;k<4;k++)o[r*4+c]+=a[r*4+k]*b[k*4+c];return o;};
-    const mT=(x,y,z)=>[1,0,0,x,0,1,0,y,0,0,1,z,0,0,0,1];
-    const mRY=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,0,s,0,0,1,0,0,-s,0,c,0,0,0,0,1];};
-    const mRZ=a=>{const c=Math.cos(a),s=Math.sin(a);return[c,-s,0,0,s,c,0,0,0,0,1,0,0,0,0,1];};
-    const xform=(m,p)=>[m[0]*p[0]+m[1]*p[1]+m[2]*p[2]+m[3],m[4]*p[0]+m[5]*p[1]+m[6]*p[2]+m[7],m[8]*p[0]+m[9]*p[1]+m[10]*p[2]+m[11]];
-
-    function shade(hex, f, a=1) {
-      const n=parseInt(hex.slice(1),16);
-      return `rgba(${Math.min(255,((n>>16)&255)*f|0)},${Math.min(255,((n>>8)&255)*f|0)},${Math.min(255,(n&255)*f|0)},${a})`;
-    }
-    function box(faces,m,w,h,d,col,a=1,ox=0,oy=0,oz=0) {
+    function box(faces, m, w, h, d, col, ox=0, oy=0, oz=0) {
       const hw=w/2,hh=h/2,hd=d/2;
       const pts=[[ox-hw,oy-hh,oz-hd],[ox+hw,oy-hh,oz-hd],[ox+hw,oy+hh,oz-hd],[ox-hw,oy+hh,oz-hd],[ox-hw,oy-hh,oz+hd],[ox+hw,oy-hh,oz+hd],[ox+hw,oy+hh,oz+hd],[ox-hw,oy+hh,oz+hd]].map(p=>xform(m,p));
-      [[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,4,7,3],[1,2,6,5]].forEach(q=>faces.push({pts:q.map(i=>pts[i]),col,a}));
+      [[0,3,2,1],[4,5,6,7],[0,1,5,4],[2,3,7,6],[0,4,7,3],[1,2,6,5]].forEach(q=>faces.push({pts:q.map(i=>pts[i]),col}));
     }
-    function cyl(faces,m,r,h,seg,col,a=1,oy=0) {
+    function cyl(faces, m, r, h, seg, col, oy=0) {
       const t=[],b=[];
       for(let i=0;i<seg;i++){const an=i/seg*Math.PI*2,x=Math.cos(an)*r,z=Math.sin(an)*r;b.push(xform(m,[x,oy,z]));t.push(xform(m,[x,oy+h,z]));}
-      for(let i=0;i<seg;i++){const n=(i+1)%seg;faces.push({pts:[b[i],b[n],t[n],t[i]],col,a});}
-      faces.push({pts:t,col,a}); faces.push({pts:[...b].reverse(),col,a});
+      for(let i=0;i<seg;i++){const n=(i+1)%seg;faces.push({pts:[b[i],b[n],t[n],t[i]],col});}
+      faces.push({pts:t,col}); faces.push({pts:[...b].reverse(),col});
     }
-    function proj(p,W,H) {
+    function proj(p, W, H) {
       const cx=p[0],cy=p[1]-95,cz=p[2];
       const cyw=Math.cos(cam.yaw),syw=Math.sin(cam.yaw);
       const x1=cx*cyw-cz*syw, z1=cx*syw+cz*cyw;
       const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
       const y2=cy*cp-z1*sp, z2=cy*sp+z1*cp;
-      const sc=(440/(560+z2))*cam.zoom*(Math.min(W,H)/280);
+      const sc=(440/(560+z2))*cam.zoom*(Math.min(W,H)/285);
       return {x:W/2+x1*sc, y:H*0.56-y2*sc, z:z2};
     }
 
     function tick(now) {
-      if (now - st.lastStep >= 12) {
+      if (now - st.lastStep >= st.speed) {
+        const steps = Math.min(5, Math.floor((now - st.lastStep) / st.speed));
         st.lastStep = now;
-        for (let i=0;i<4;i++) {
-          if (st.curr[i] < st.target[i]) st.curr[i]++;
-          else if (st.curr[i] > st.target[i]) st.curr[i]--;
+        for (let i = 0; i < 4; i++) {
+          for (let s = 0; s < steps; s++) {
+            if (st.curr[i] < st.target[i]) st.curr[i]++;
+            else if (st.curr[i] > st.target[i]) st.curr[i]--;
+          }
         }
       }
-      if (st.demo) {
-        const done = st.curr.every((v,i)=>(i===3&&isStaticHead())||v===st.target[i]);
-        if (done && now - st.lastDemo > 450) {
-          st.lastDemo = now;
-          const p = seq[st.step++ % seq.length];
-          for (let i=0;i<4;i++) { if(i===3&&isStaticHead()) continue; st.target[i]=p[i]; document.getElementById('s'+(i+1)).value=p[i]; document.getElementById('l'+(i+1)).textContent=p[i]+'°'; }
+
+      if (st.playing && st.waypoints.length > 0) {
+        const reached = st.curr.every((v, i) => (i === 3 && st.magnets) || v === st.target[i]);
+        if (reached && now - st.lastPlayAt > 450) {
+          st.lastPlayAt = now;
+          if (st.playIdx >= st.waypoints.length) {
+            if (st.loop) st.playIdx = 0;
+            else { stopPlay(); }
+          }
+          if (st.playing) {
+            const p = st.waypoints[st.playIdx];
+            for (let k = 0; k < 4; k++) {
+              if (k === 3 && st.magnets) continue;
+              st.target[k] = p[k];
+              document.getElementById('s' + (k + 1)).value = p[k];
+              document.getElementById('v' + (k + 1)).textContent = p[k] + '°';
+            }
+            sendBatchMove(p);
+            renderWaypoints();
+            st.playIdx++;
+          }
         }
       }
-      st.ex += (st.exT - st.ex) * 0.12;
+
       document.getElementById('hud').textContent = `B:${st.curr[0]}° J1:${st.curr[1]}° J2:${st.curr[2]}° C:${st.curr[3]}°`;
 
-      const W=canvas.clientWidth, H=canvas.clientHeight;
-      ctx.fillStyle = theme.bg; ctx.fillRect(0,0,W,H);
-      ctx.strokeStyle = theme.grid; ctx.lineWidth = 1;
-      for (let g=-120;g<=120;g+=40) {
-        let a=proj([g,0,-120],W,H),b=proj([g,0,120],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
-        a=proj([-120,0,g],W,H);b=proj([120,0,g],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+      const W = canvas.clientWidth, H = canvas.clientHeight;
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(148,163,184,0.14)'; ctx.lineWidth = 1;
+      for (let g = -140; g <= 140; g += 35) {
+        let a = proj([g,0,-140],W,H), b = proj([g,0,140],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+        a = proj([-140,0,g],W,H); b = proj([140,0,g],W,H); ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
       }
 
-      const faces=[], ex=st.ex, ba=(st.view==='xray')?0.24:1;
-      const mCov = mT(0,-ex*22,0); cyl(faces,mCov,48,3,20,'#334155',ba,0);
-      const mBase = mT(0,3,0); cyl(faces,mBase,48,38,20,'#475569',ba,0);
-      if (st.view!=='assembled') {
-        box(faces,mBase,22,4,18,'#10b981',1,22,10,0);
-        box(faces,mBase,8,3.5,9,'#cbd5e1',1,36,10,0);
-        box(faces,mBase,11,11,16,'#1e293b',1,0,13,-38);
-        cyl(faces,mBase,5.2,15,12,'#f59e0b',1,6);
-        box(faces,mBase,23,22,12.5,'#2563eb',1,0,22,0);
+      const faces = [];
+      const mBase = mT(0, 0, 0);
+      cyl(faces, mBase, 46, 38, 22, '#3b5169', 0);
+
+      const mTurn = mMul(mT(0, 39, 0), mRY((st.curr[0] - 90) * Math.PI / 180));
+      cyl(faces, mTurn, 44, 4, 22, '#3b5978', 0);
+      box(faces, mTurn, 26, 32, 22, '#3b5978', 0, 20, 0);
+      box(faces, mTurn, 22, 13, 22, '#2563eb', 0, 26, 2);
+
+      let mA1 = mMul(mTurn, mT(0, 26, 15));
+      mA1 = mMul(mA1, mRZ(-(st.curr[1] - 90) * Math.PI / 180));
+      box(faces, mA1, 7, 92, 10, '#3b5978', -8, 46, 0);
+      box(faces, mA1, 7, 92, 10, '#3b5978', 8, 46, 0);
+      box(faces, mA1, 24, 18, 10, '#3b5978', 0, 4, 0);
+      box(faces, mA1, 24, 20, 10, '#3b5978', 0, 89, 0);
+      box(faces, mA1, 13, 22, 22, '#2563eb', 0, 92, -8);
+
+      let mA2 = mMul(mA1, mT(0, 92, 11));
+      mA2 = mMul(mA2, mRZ(-Math.PI / 2 - (st.curr[2] - 90) * Math.PI / 180));
+      box(faces, mA2, 7, 92, 10, '#476b8f', -8, 46, 0);
+      box(faces, mA2, 7, 92, 10, '#476b8f', 8, 46, 0);
+      box(faces, mA2, 24, 18, 10, '#476b8f', 0, 4, 0);
+      box(faces, mA2, 24, 20, 10, '#476b8f', 0, 89, 0);
+      box(faces, mA2, 13, 22, 22, '#2563eb', 0, 92, 8);
+
+      const mH = mMul(mA2, mT(0, 92, -6));
+      if (st.magnets) {
+        box(faces, mH, 10, 32, 6, '#3b5978', 0, 16, -6);
+        box(faces, mH, 20, 20, 16, '#d97706', 0, 34, -6);
       } else {
-        box(faces,mBase,10,10,8,'#1e293b',1,0,13,-48);
+        const sp = st.curr[3] / 180 * 0.55 + 0.08;
+        box(faces, mMul(mH, mRZ(sp)), 6, 36, 8, '#38bdf8', 4, 18, 0);
+        box(faces, mMul(mH, mRZ(-sp)), 6, 36, 8, '#38bdf8', -4, 18, 0);
       }
 
-      const mTurn = mMul(mT(0,42+ex*24,0), mRY((st.curr[0]-90)*Math.PI/180));
-      cyl(faces,mTurn,46,4.5,20,'#3b5978',1,0);
-      box(faces,mTurn,28,34,22,'#3b5978',1,0,21,0);
-      box(faces,mTurn,23,13,23,'#2563eb',1,0,27,2);
-
-      let mA1 = mMul(mTurn, mT(0,28+ex*20,16+ex*14));
-      mA1 = mMul(mA1, mRZ(-(st.curr[1]-90)*Math.PI/180));
-      box(faces,mA1,7,95,10,'#3b5978',1,-8,47.5,0); box(faces,mA1,7,95,10,'#3b5978',1,8,47.5,0);
-      box(faces,mA1,24,18,10,'#3b5978',1,0,4,0); box(faces,mA1,24,22,10,'#3b5978',1,0,92,0);
-      box(faces,mA1,13,23,22,'#2563eb',1,0,95,-8);
-
-      let mA2 = mMul(mA1, mT(0,95+ex*20,12+ex*12));
-      mA2 = mMul(mA2, mRZ(-Math.PI/2-(st.curr[2]-90)*Math.PI/180));
-      box(faces,mA2,7,95,10,'#476b8f',1,-8,47.5,0); box(faces,mA2,7,95,10,'#476b8f',1,8,47.5,0);
-      box(faces,mA2,24,18,10,'#476b8f',1,0,4,0); box(faces,mA2,24,22,10,'#476b8f',1,0,92,0);
-      box(faces,mA2,13,23,22,'#2563eb',1,0,95,8);
-
-      // Modular Quick-Swap End-Effector
-      const mH = mMul(mA2, mT(0,95+ex*20,-6));
-      if (st.head === 'parallel') {
-        // Parallel Geared Gripper (pads stay parallel!)
-        const gap = (st.curr[3] / 180) * 18 + 4;
-        box(faces, mH, 26, 10, 8, '#334155', 1, 0, 5, 0);
-        box(faces, mH, 6, 26, 8, '#38bdf8', 1, -gap, 22, 0);
-        box(faces, mH, 6, 26, 8, '#38bdf8', 1,  gap, 22, 0);
-        box(faces, mH, 8, 16, 11, '#0284c7', 1, -gap + 2, 34, 0);
-        box(faces, mH, 8, 16, 11, '#0284c7', 1,  gap - 2, 34, 0);
-      } else if (st.head === 'curved') {
-        // Curved Cylinder / Bottle Gripper
-        const sp = st.curr[3]/180*0.48 + 0.08;
-        const mL = mMul(mH, mRZ(sp)), mR = mMul(mH, mRZ(-sp));
-        box(faces, mL, 7, 22, 9, '#06b6d4', 1, 8, 14, 0);
-        box(faces, mL, 7, 20, 9, '#0891b2', 1, 4, 32, 0);
-        box(faces, mR, 7, 22, 9, '#06b6d4', 1, -8, 14, 0);
-        box(faces, mR, 7, 20, 9, '#0891b2', 1, -4, 32, 0);
-      } else if (st.head === 'magnet') {
-        // Neodymium Magnet Head
-        box(faces, mH, 12, 34, 6, '#3b5978', 1, 0, 17, -6);
-        box(faces, mH, 22, 22, 14, '#d97706', 1, 0, 36, -6);
-      } else if (st.head === 'pen') {
-        // Pen / Stylus Plotter Holder + Pen
-        box(faces, mH, 14, 28, 7, '#3b5978', 1, 0, 14, 0);
-        cyl(faces, mH, 10, 20, 14, '#a855f7', 1, 22);
-        cyl(faces, mH, 4.5, 52, 12, '#f43f5e', 1, 6);
-      } else if (st.head === 'sensor') {
-        // Ultrasonic Sensor / ESP32-CAM Mount
-        box(faces, mH, 14, 24, 6, '#3b5978', 1, 0, 12, 0);
-        box(faces, mH, 36, 6, 22, '#64748b', 1, 0, 26, 6);
-        cyl(faces, mMul(mH, mT(-9, 29, 6)), 6, 8, 12, '#e2e8f0', 1, 0);
-        cyl(faces, mMul(mH, mT( 9, 29, 6)), 6, 8, 12, '#e2e8f0', 1, 0);
-      }
-
-      const L = vNorm([0.5,0.85,0.6]);
+      const L = vNorm([0.5, 0.85, 0.6]);
       const pf = faces.map(f => {
-        const p2 = f.pts.map(p=>proj(p,W,H));
-        const z = p2.reduce((s,p)=>s+p.z,0)/p2.length;
-        const n = vNorm(vCross(vSub(f.pts[1],f.pts[0]), vSub(f.pts[2],f.pts[0])));
-        return { p2, z, col:f.col, a:f.a, sh: 0.52 + Math.abs(vDot(n,L))*0.55 };
+        const p2 = f.pts.map(p => proj(p, W, H));
+        const z = p2.reduce((s, p) => s + p.z, 0) / p2.length;
+        const n = vNorm(vCross(vSub(f.pts[1], f.pts[0]), vSub(f.pts[2], f.pts[0])));
+        return { p2, z, col: f.col, sh: 0.52 + Math.abs(vDot(n, L)) * 0.55 };
       });
-      pf.sort((a,b)=>b.z-a.z);
+      pf.sort((a, b) => b.z - a.z);
       for (const f of pf) {
-        ctx.beginPath(); ctx.moveTo(f.p2[0].x,f.p2[0].y);
-        for (let i=1;i<f.p2.length;i++) ctx.lineTo(f.p2[i].x,f.p2[i].y);
+        ctx.beginPath(); ctx.moveTo(f.p2[0].x, f.p2[0].y);
+        for (let i = 1; i < f.p2.length; i++) ctx.lineTo(f.p2[i].x, f.p2[i].y);
         ctx.closePath();
-        ctx.fillStyle = shade(f.col,f.sh,f.a); ctx.fill();
-        ctx.strokeStyle = `rgba(15,23,42,${f.a*0.25})`; ctx.lineWidth = 0.6; ctx.stroke();
+        ctx.fillStyle = shade(f.col, f.sh); ctx.fill();
+        ctx.strokeStyle = 'rgba(15,23,42,0.28)'; ctx.lineWidth = 0.6; ctx.stroke();
       }
       requestAnimationFrame(tick);
     }

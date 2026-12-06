@@ -32,42 +32,29 @@ Firmware và giao diện web điều khiển cánh tay robot 3 trục (+ kẹp g
 | **Claw** (Kẹp gắp) | Servo 4 | `GPIO 7` |
 | **Status LED** (Tùy chọn) | LED trên mạch SuperMini | `GPIO 8` (tắt bằng cách đặt `-1` trong `config.h`) |
 
-### Cấp nguồn (Rất quan trọng)
-- Dùng nguồn ngoài **Adapter 5V – tối thiểu 2A–3A** (hoặc 5A nếu dùng MG90S) cấp qua jack DC 5.5×2.1mm ở mặt sau đế.
+### Cấp nguồn (Theo thiết kế gốc)
+- Dùng nguồn ngoài **Adapter 5V – tối thiểu 2A–3A** (hoặc 5A nếu dùng MG90S) cấp qua jack DC 5.5×2.1mm.
 - **Bắt buộc nối chung GND** giữa nguồn 5V ngoài và chân `GND` của ESP32-C3.
-- **Khuyến nghị gắn thêm tụ lọc nguồn:** mắc song song **1 tụ hóa `470µF – 1000µF` (10V hoặc 16V)** (và tùy chọn **1 tụ gốm `100nF`**) giữa `5V` và `GND` ngay trong khay kẹp tụ trên nắp đáy để chống sụt áp (brownout reset) khi 4 servo chạy đồng thời.
+- **Khuyến nghị gắn thêm tụ lọc nguồn:** mắc song song **1 tụ hóa `470µF – 1000µF` (10V hoặc 16V)** (và tùy chọn **1 tụ gốm `100nF`**) giữa `5V` và `GND` gần cụm servo để chống sụt áp (brownout reset) khi 4 servo chạy đồng thời.
 
 ---
 
-## Bản in 3D tối ưu (`3d_models/`)
+## Bản in 3D (Dùng bản gốc trên MakerWorld)
 
-Toàn bộ chi tiết cơ khí được thiết kế bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn **10 file STL** in không cần support (**Support-Free FDM**), kèm hệ thống **đầu gắp đa dụng tháo lắp nhanh (2 ốc M3)**.
-
-> **Tải nhanh tất cả trong 1 file `.3mf`:** [RoboticArm_ESP32C3_AllParts.3mf](3d_models/RoboticArm_ESP32C3_AllParts.3mf) — gom đủ cả 12 chi tiết (đặt sẵn đúng số lượng, tách từng object riêng để mở trực tiếp trong Bambu Studio / OrcaSlicer / PrusaSlicer / Cura).
-
-| File STL | Mô tả & Điểm tối ưu | Số lượng |
-| --- | --- | :---: |
-| `01_base_housing.stl` | Đế tròn Ø96mm, lỗ **Jack DC 5V**, khe **USB-C** nạp code không cần tháo đế, 8 gờ đỡ mâm xoay | 1 |
-| `02_turntable_plate.stl` | Mâm xoay Ø92mm + tháp gắn Servo Khớp 1 gia cố gân + khe luồn dây xuống đế | 1 |
-| `03_arm_link1.stl` | Cánh tay dưới 95mm, khoét giảm tải, rãnh đi dây, hốc âm cần servo SG90 | 1 |
-| `04_arm_link2.stl` | Cánh tay trên 95mm + giá gắn Servo 4 / đầu đa dụng tháo lắp nhanh | 1 |
-| `05_claw_jaw.stl` | **Ngàm kẹp song song có bánh răng** (mặt kẹp phẳng chống trượt + rãnh chữ V kẹp vật tròn & vuông) | 2 |
-| `06_magnet_holder.stl` | **Đầu nam châm** Neodymium Ø10×3mm (hút ốc vít / linh kiện kim loại) | 1 |
-| `07_base_bottom_cover.stl` | Nắp đáy tích hợp **khay gài ESP32-C3 SuperMini**, **kẹp tụ 470–1000µF**, khe tản nhiệt & **hốc đối trọng Ø34mm** | 1 |
-| `08_curved_jaw.stl` | **Ngàm cong ôm vật trụ/cầu** (Ø15–45mm: pin, bút, ống, bóng nhỏ) | 2 |
-| `09_pen_holder.stl` | **Đầu kẹp bút / Stylus** (Ø8–12mm có lỗ vít M3 siết chặt — vẽ mini / bấm màn hình) | 1 |
-| `10_sensor_cam_mount.stl` | **Giá gắn Cảm biến / ESP32-CAM / Laser** (gắn HC-SR04, camera mini, đèn laser) | 1 |
-
-**Thông số cắt lớp (Slicer) khuyến nghị:** PLA/PETG, chiều cao lớp `0.2mm`, infill `20%` (Gyroid/Grid), `3` wall loops, **không cần support**.
+Dự án giữ nguyên hoàn toàn phần cơ khí và các file in 3D của tác giả gốc trên MakerWorld:
+- **Tải file in 3D:** [Robotic Arm 3-Axis Connected (MakerWorld)](https://makerworld.com/fr/models/1101858-robotic-arm-3-axis-connected)
 
 ---
 
-## Demo 3D tương tác trên Web
+## App Điều Khiển Trên Web (`docs/index.html`)
 
-Mở file [docs/index.html](docs/index.html) trực tiếp trên trình duyệt (hoặc bật GitHub Pages cho thư mục `/docs`) để:
-- Điều khiển thử cả 4 trục non-blocking theo thời gian thực + chạy chế độ **Demo Gắp tự động**.
-- Chuyển chế độ **X-Ray Đế** để xem vị trí lắp đặt ESP32-C3, Jack DC 5V và tụ lọc bên trong.
-- Chuyển chế độ **Tách chi tiết in 3D (Exploded View)** để kiểm tra cấu trúc lắp ráp.
+- **Mở trực tiếp Online:** https://khanh90.github.io/Robotic-Arm-3-Axis-ESP32-C3/
+- Hoặc tải file [docs/index.html](docs/index.html) mở trên trình duyệt để kết nối thẳng tới `http://robotic-arm.local` / `http://192.168.4.1` (đã bật sẵn CORS trên firmware ESP32-C3).
+- **Tính năng của Web App:**
+  - Điều khiển 4 trục trực tiếp (thanh trượt + nút `-5°/+5°` + phím tắt bàn phím `A/D`, `W/S`, `Q/E`, `Z/C`).
+  - **Mô phỏng 3D trực quan** theo thời gian thực (chạy được cả khi chưa cắm mạch).
+  - **Waypoint Sequencer:** lưu từng tư thế, chạy kịch bản gắp vật 1 lần hoặc lặp liên tục (gửi lệnh gộp `/api/move`).
+  - Bật/tắt **Chế độ Nam châm**, chỉnh **Step Delay**, nút **Home (90°)** và **Relax Servos**.
 
 ---
 
@@ -76,14 +63,11 @@ Mở file [docs/index.html](docs/index.html) trực tiếp trên trình duyệt 
 ```text
 Robotic-Arm-3-Axis-ESP32-C3/
 ├── RoboticArm_ESP32C3/
-│   ├── RoboticArm_ESP32C3.ino   # Chương trình chính
+│   ├── RoboticArm_ESP32C3.ino   # Chương trình chính (non-blocking + CORS + /api/move)
 │   ├── config.h                 # Cấu hình Wi-Fi, chân GPIO, giới hạn góc servo
-│   └── web_ui.h                 # Giao diện Web (lưu trong PROGMEM)
-├── 3d_models/
-│   ├── robotic_arm_esp32c3.scad # File nguồn CAD tham số (OpenSCAD)
-│   └── stl/                     # 7 file STL sẵn sàng in 3D
+│   └── web_ui.h                 # Giao diện Web nhúng sẵn trong ESP32-C3 (PROGMEM)
 ├── docs/
-│   └── index.html               # Web Demo 3D tương tác
+│   └── index.html               # Web Control App (GitHub Pages / mở local)
 ├── platformio.ini               # Cấu hình build cho PlatformIO
 ├── img/                         # Ảnh hướng dẫn lắp ráp từ dự án gốc
 └── README.md
@@ -143,6 +127,7 @@ Firmware cung cấp JSON API gọn nhẹ (đồng thời giữ tương thích ng
 | `GET /` | Giao diện web điều khiển |
 | `GET /api/state` | Lấy trạng thái hiện tại (góc, tốc độ, nam châm, RSSI, RAM trống) |
 | `GET /api/servo?id=1&angle=90` | Đặt góc mục tiêu cho servo `id` (`1`–`4`), góc `0`–`180` |
+| `GET /api/move?s1=90&s2=90&s3=90&s4=90` | Đặt đồng thời góc cả 4 trục (dùng cho Waypoint Sequencer) |
 | `GET /api/magnets?state=on\|off` | Bật/tắt chế độ nam châm (khóa servo 4 - kẹp gắp) |
 | `GET /api/speed?delay=10` | Chỉnh độ trễ mỗi bước góc (`1`–`50` ms) |
 | `GET /api/home` | Đưa toàn bộ cánh tay về vị trí gốc (`90°`) |
