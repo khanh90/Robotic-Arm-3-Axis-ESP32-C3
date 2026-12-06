@@ -33,9 +33,36 @@ Firmware và giao diện web điều khiển cánh tay robot 3 trục (+ kẹp g
 | **Status LED** (Tùy chọn) | LED trên mạch SuperMini | `GPIO 8` (tắt bằng cách đặt `-1` trong `config.h`) |
 
 ### Cấp nguồn (Rất quan trọng)
-- **Không lấy nguồn 5V trực tiếp từ chân USB/5V của ESP32-C3 để nuôi 4 servo** khi tải nặng, dễ gây sụt áp (brownout reset).
-- Dùng nguồn ngoài **5V – tối thiểu 2A–3A** (hoặc 5A nếu dùng MG90S) cấp cho 4 servo.
+- Dùng nguồn ngoài **Adapter 5V – tối thiểu 2A–3A** (hoặc 5A nếu dùng MG90S) cấp qua jack DC 5.5×2.1mm ở mặt sau đế.
 - **Bắt buộc nối chung GND** giữa nguồn 5V ngoài và chân `GND` của ESP32-C3.
+- **Khuyến nghị gắn thêm tụ lọc nguồn:** mắc song song **1 tụ hóa `470µF – 1000µF` (10V hoặc 16V)** (và tùy chọn **1 tụ gốm `100nF`**) giữa `5V` và `GND` ngay trong khay kẹp tụ trên nắp đáy để chống sụt áp (brownout reset) khi 4 servo chạy đồng thời.
+
+---
+
+## Bản in 3D tối ưu (`3d_models/`)
+
+Toàn bộ chi tiết cơ khí được thiết kế lại bằng OpenSCAD tham số ([robotic_arm_esp32c3.scad](3d_models/robotic_arm_esp32c3.scad)) và xuất sẵn 7 file STL in không cần support (**Support-Free FDM**):
+
+| File STL | Mô tả & Điểm tối ưu | Số lượng |
+| --- | --- | :---: |
+| `01_base_housing.stl` | Đế tròn Ø96mm, lỗ **Jack DC 5V**, khe **USB-C** nạp code không cần tháo đế, 8 gờ đỡ mâm xoay | 1 |
+| `02_turntable_plate.stl` | Mâm xoay Ø92mm + tháp gắn Servo Khớp 1 gia cố gân + khe luồn dây xuống đế | 1 |
+| `03_arm_link1.stl` | Cánh tay dưới 95mm, khoét giảm tải, rãnh đi dây, hốc âm cần servo SG90 | 1 |
+| `04_arm_link2.stl` | Cánh tay trên 95mm + giá gắn Servo kẹp gắp / đầu nam châm | 1 |
+| `05_claw_jaw.stl` | Ngàm kẹp gắp có răng bám (dùng với Servo 4) | 2 |
+| `06_magnet_holder.stl` | Đầu gắn nam châm Neodymium Ø10×3mm (thay thế kẹp khi bật Magnets Mode) | 1 |
+| `07_base_bottom_cover.stl` | Nắp đáy tích hợp **khay gài ESP32-C3 SuperMini**, **kẹp tụ 470–1000µF**, khe tản nhiệt & **hốc đối trọng Ø34mm** | 1 |
+
+**Thông số cắt lớp (Slicer) khuyến nghị:** PLA/PETG, chiều cao lớp `0.2mm`, infill `20%` (Gyroid/Grid), `3` wall loops, **không cần support**.
+
+---
+
+## Demo 3D tương tác trên Web
+
+Mở file [docs/index.html](docs/index.html) trực tiếp trên trình duyệt (hoặc bật GitHub Pages cho thư mục `/docs`) để:
+- Điều khiển thử cả 4 trục non-blocking theo thời gian thực + chạy chế độ **Demo Gắp tự động**.
+- Chuyển chế độ **X-Ray Đế** để xem vị trí lắp đặt ESP32-C3, Jack DC 5V và tụ lọc bên trong.
+- Chuyển chế độ **Tách chi tiết in 3D (Exploded View)** để kiểm tra cấu trúc lắp ráp.
 
 ---
 
@@ -47,6 +74,11 @@ Robotic-Arm-3-Axis-ESP32-C3/
 │   ├── RoboticArm_ESP32C3.ino   # Chương trình chính
 │   ├── config.h                 # Cấu hình Wi-Fi, chân GPIO, giới hạn góc servo
 │   └── web_ui.h                 # Giao diện Web (lưu trong PROGMEM)
+├── 3d_models/
+│   ├── robotic_arm_esp32c3.scad # File nguồn CAD tham số (OpenSCAD)
+│   └── stl/                     # 7 file STL sẵn sàng in 3D
+├── docs/
+│   └── index.html               # Web Demo 3D tương tác
 ├── platformio.ini               # Cấu hình build cho PlatformIO
 ├── img/                         # Ảnh hướng dẫn lắp ráp từ dự án gốc
 └── README.md
