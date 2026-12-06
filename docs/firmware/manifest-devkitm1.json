@@ -1,0 +1,13 @@
+{
+  "name": "Robotic Arm 3-Axis (ESP32-C3 DevKitM-1)",
+  "version": "1.0.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C3",
+      "parts": [
+        { "path": "firmware-esp32c3-devkitm1.bin", "offset": 0 }
+      ]
+    }
+  ]
+}
